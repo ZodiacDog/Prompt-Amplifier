@@ -1,0 +1,21 @@
+[package]
+name = "prompt-amp-rs"
+version = "1.0.0"
+edition = "2021"
+rust-version = "1.70"
+description = "Prompt Amplifier (Rust engine): model-agnostic, offline-first intent linter, fluency coach and prompt library. Zero external crates."
+license = "Apache-2.0"
+authors = ["Michael L. McKnight (ML Innovations Research Lab)", "Korg (AI assistant, Grok Bot)"]
+repository = "https://github.com/ZodiacDog/Prompt-Amplifier"
+readme = "../README.md"
+
+[[bin]]
+name = "prompt-amp-rs"
+path = "src/main.rs"
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
+lto = true
+codegen-units = 1

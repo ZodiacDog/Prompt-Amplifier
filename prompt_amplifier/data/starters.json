@@ -1,0 +1,58 @@
+[
+  {
+    "id": "starter-explain",
+    "title": "Explain a concept",
+    "folder": "Starters",
+    "tags": [
+      "learning",
+      "template"
+    ],
+    "format": "plain",
+    "body": "Explain {{topic}} to {{audience}} in about {{length}} words. Use one concrete example and avoid jargon. Done when someone new to {{topic}} could explain it back in one sentence."
+  },
+  {
+    "id": "starter-function",
+    "title": "Write a function",
+    "folder": "Starters",
+    "tags": [
+      "code",
+      "template"
+    ],
+    "format": "plain",
+    "body": "Write a {{language}} function that {{task}}. Use the standard library only and no global state. Include {{count}} unit tests that cover edge cases, and mark any assumption in [brackets]."
+  },
+  {
+    "id": "starter-summary",
+    "title": "Summarize a document",
+    "folder": "Starters",
+    "tags": [
+      "writing",
+      "template"
+    ],
+    "format": "plain",
+    "body": "Summarize the text below for {{audience}} as 5 bullet points, each under 20 words. Only use facts from the text; do not add outside information.\n\nText:\n{{text}}"
+  },
+  {
+    "id": "starter-plan",
+    "title": "Plan a project",
+    "folder": "Starters",
+    "tags": [
+      "planning",
+      "template"
+    ],
+    "format": "plain",
+    "body": "Create a {{weeks}}-week plan to {{goal}} for {{team}}. Budget: {{budget}}. Return a table with the columns Week, Tasks, Owner and Done-when check."
+  },
+  {
+    "id": "starter-review",
+    "title": "Review my writing",
+    "folder": "Starters",
+    "tags": [
+      "writing",
+      "review",
+      "template"
+    ],
+    "format": "plain",
+    "body": "Review the draft below for clarity and tone for {{audience}}. List the top 5 issues as bullets, each with a suggested rewrite. Do not change the meaning.\n\nDraft:\n{{draft}}"
+  }
+]

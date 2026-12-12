@@ -1,0 +1,467 @@
+{
+  "name": "Prompt Amplifier eval suite",
+  "version": 1,
+  "labeling": "Hand-labeled by the authors (ML Innovations Research Lab / Korg) from human judgment of what a careful reader should flag, written before measuring. The analyzer was developed alongside these prompts, so treat the score as a regression baseline, not an independent benchmark.",
+  "categories": {
+    "clear": "should pass through untouched",
+    "underspecified": "missing goal, audience, format, constraints or verification",
+    "contradictory": "instructions that cannot both be followed"
+  },
+  "cases": [
+    {
+      "id": "clear-01",
+      "category": "clear",
+      "prompt": "What is the capital of Australia?",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-02",
+      "category": "clear",
+      "prompt": "How many bytes are in a kilobyte?",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-03",
+      "category": "clear",
+      "prompt": "Translate 'Where is the train station?' into Spanish.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-04",
+      "category": "clear",
+      "prompt": "Write a Python function is_prime(n) that returns True for prime integers. Include 5 pytest tests covering 0, 1, 2, 17 and 18. Use only the standard library.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-05",
+      "category": "clear",
+      "prompt": "Summarize the article below in 3 bullet points for a busy executive. Do not add facts that are not in the article.\n\nArticle:\nThe city council voted 7-2 on Tuesday to extend the downtown bike lane by 1.2 miles. Construction starts in March and is funded by a state grant.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-06",
+      "category": "clear",
+      "prompt": "Convert 72 degrees Fahrenheit to Celsius and show the formula.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-07",
+      "category": "clear",
+      "prompt": "Explain how DNS resolution works to a junior web developer in about 300 words, using one analogy and no jargon.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-08",
+      "category": "clear",
+      "prompt": "List 10 dog breeds that do well in apartments, as a table with columns Breed, Size and Energy level.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-09",
+      "category": "clear",
+      "prompt": "Rewrite this sentence in plain English for a 12-year-old: 'The committee has deferred adjudication pending further deliberation.'",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-10",
+      "category": "clear",
+      "prompt": "Who wrote the novel Beloved?",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-11",
+      "category": "clear",
+      "prompt": "Draft a 150-word thank-you email to my team for shipping the release on time. Keep the tone warm and avoid corporate buzzwords.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-12",
+      "category": "clear",
+      "prompt": "Write a SQL query that returns the top 5 customers by total order value in 2025 from tables orders(id, customer_id, total, created_at) and customers(id, name). The result should include name and total; check it against the sample rows below.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-13",
+      "category": "clear",
+      "prompt": "Create a 4-week beginner running plan for a 40-year-old who can currently run 1 mile. Return a table with Week, Days and Distance. Avoid more than 3 runs per week.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-14",
+      "category": "clear",
+      "prompt": "Give me 5 name ideas for a bakery in Pheba, Mississippi, each under 3 words.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-15",
+      "category": "clear",
+      "prompt": "Compare PostgreSQL and SQLite for a single-user desktop app in a table with rows for setup, concurrency, backup and size. Cite the official docs for each claim.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-16",
+      "category": "clear",
+      "prompt": "Why is the sky blue?",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-17",
+      "category": "clear",
+      "prompt": "Write a haiku about winter on a farm.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-18",
+      "category": "clear",
+      "prompt": "Refactor the function below to remove the nested loops without changing its output. Keep the same signature and make sure the existing unit tests still pass.\n\ndef pairs(xs):\n    out = []\n    for a in xs:\n        for b in xs:\n            out.append((a, b))\n    return out",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-19",
+      "category": "clear",
+      "prompt": "What time zone is Chicago in?",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "clear-20",
+      "category": "clear",
+      "prompt": "Proofread this paragraph for spelling and grammar only; do not change the wording otherwise: 'Their going to the libary tomorow.'",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "under-01",
+      "category": "underspecified",
+      "prompt": "Make it better",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "VAGUE_VERBS_OR_QUANTIFIERS"
+      ]
+    },
+    {
+      "id": "under-02",
+      "category": "underspecified",
+      "prompt": "Improve my code",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "VAGUE_VERBS_OR_QUANTIFIERS",
+        "MISSING_VERIFICATION"
+      ]
+    },
+    {
+      "id": "under-03",
+      "category": "underspecified",
+      "prompt": "Write a blog post",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_AUDIENCE_OR_CONTEXT"
+      ]
+    },
+    {
+      "id": "under-04",
+      "category": "underspecified",
+      "prompt": "Write a blog post about remote work productivity tips",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_AUDIENCE_OR_CONTEXT",
+        "MISSING_OUTPUT_FORMAT",
+        "MISSING_CONSTRAINTS"
+      ]
+    },
+    {
+      "id": "under-05",
+      "category": "underspecified",
+      "prompt": "Fix this bug",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_VERIFICATION"
+      ]
+    },
+    {
+      "id": "under-06",
+      "category": "underspecified",
+      "prompt": "Optimize this SQL query",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "VAGUE_VERBS_OR_QUANTIFIERS",
+        "MISSING_VERIFICATION"
+      ]
+    },
+    {
+      "id": "under-07",
+      "category": "underspecified",
+      "prompt": "marketing stuff",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "VAGUE_VERBS_OR_QUANTIFIERS"
+      ]
+    },
+    {
+      "id": "under-08",
+      "category": "underspecified",
+      "prompt": "Help me with my presentation",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_AUDIENCE_OR_CONTEXT"
+      ]
+    },
+    {
+      "id": "under-09",
+      "category": "underspecified",
+      "prompt": "Explain quantum computing",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_AUDIENCE_OR_CONTEXT"
+      ]
+    },
+    {
+      "id": "under-10",
+      "category": "underspecified",
+      "prompt": "Create a marketing plan for my new product launch next quarter",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_OUTPUT_FORMAT",
+        "MISSING_CONSTRAINTS"
+      ]
+    },
+    {
+      "id": "under-11",
+      "category": "underspecified",
+      "prompt": "Write a script to back up my files",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_VERIFICATION",
+        "MISSING_OUTPUT_FORMAT",
+        "MISSING_CONSTRAINTS"
+      ]
+    },
+    {
+      "id": "under-12",
+      "category": "underspecified",
+      "prompt": "Analyze our sales data and tell me what's going on",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_VERIFICATION",
+        "MISSING_OUTPUT_FORMAT",
+        "MISSING_CONSTRAINTS"
+      ]
+    },
+    {
+      "id": "under-13",
+      "category": "underspecified",
+      "prompt": "Write something nice for my mom's birthday",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "VAGUE_VERBS_OR_QUANTIFIERS",
+        "MISSING_OUTPUT_FORMAT",
+        "MISSING_CONSTRAINTS"
+      ]
+    },
+    {
+      "id": "under-14",
+      "category": "underspecified",
+      "prompt": "Do the thing we talked about",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "VAGUE_VERBS_OR_QUANTIFIERS"
+      ]
+    },
+    {
+      "id": "under-15",
+      "category": "underspecified",
+      "prompt": "Can you summarize this?",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_AUDIENCE_OR_CONTEXT"
+      ]
+    },
+    {
+      "id": "under-16",
+      "category": "underspecified",
+      "prompt": "Build me an app",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_VERIFICATION"
+      ]
+    },
+    {
+      "id": "under-17",
+      "category": "underspecified",
+      "prompt": "Review my essay and make it more engaging",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "VAGUE_VERBS_OR_QUANTIFIERS",
+        "MISSING_AUDIENCE_OR_CONTEXT",
+        "MISSING_OUTPUT_FORMAT"
+      ]
+    },
+    {
+      "id": "under-18",
+      "category": "underspecified",
+      "prompt": "Give me a workout plan",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_AUDIENCE_OR_CONTEXT"
+      ]
+    },
+    {
+      "id": "under-19",
+      "category": "underspecified",
+      "prompt": "Write a cover letter for a software engineering job",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_OUTPUT_FORMAT",
+        "MISSING_CONSTRAINTS"
+      ]
+    },
+    {
+      "id": "under-20",
+      "category": "underspecified",
+      "prompt": "Tell me about AI",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL"
+      ]
+    },
+    {
+      "id": "conflict-01",
+      "category": "contradictory",
+      "prompt": "Give me a brief but exhaustive overview of quantum computing for beginners.",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-02",
+      "category": "contradictory",
+      "prompt": "Write a formal but casual email to my boss asking for Friday off.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-03",
+      "category": "contradictory",
+      "prompt": "No code please, just write a script that renames files by date.",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS",
+        "MISSING_VERIFICATION"
+      ]
+    },
+    {
+      "id": "conflict-04",
+      "category": "contradictory",
+      "prompt": "Explain recursion in one short sentence with a detailed, thorough walkthrough of every step.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-05",
+      "category": "contradictory",
+      "prompt": "Keep it concise, but cover everything about the French Revolution in depth for my history class.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-06",
+      "category": "contradictory",
+      "prompt": "Write an academic, slang-heavy summary of this paper for my lab group.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-07",
+      "category": "contradictory",
+      "prompt": "Without writing any code, implement a binary search in Rust.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-08",
+      "category": "contradictory",
+      "prompt": "Give a quick but comprehensive comparison of React and Vue.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS",
+        "MISSING_OUTPUT_FORMAT"
+      ]
+    },
+    {
+      "id": "conflict-09",
+      "category": "contradictory",
+      "prompt": "Write a short story, at least 5000 words, about a lighthouse keeper.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-10",
+      "category": "contradictory",
+      "prompt": "Make the tone playful but strictly formal for this press release to investors.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-11",
+      "category": "contradictory",
+      "prompt": "Summarize the report in detail but keep it brief.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "conflict-12",
+      "category": "contradictory",
+      "prompt": "Write a function in Python with no code comments",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_VERIFICATION"
+      ],
+      "note": "adversarial: 'no code comments' is not a no-code request"
+    }
+  ]
+}

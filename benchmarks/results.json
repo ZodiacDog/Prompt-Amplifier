@@ -1,0 +1,361 @@
+{
+  "measured_at": "2026-12-12T16:42:52Z",
+  "engine_version": "1.0.0",
+  "environment": {
+    "python": "3.13.5",
+    "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
+    "cpu": "Intel(R) Xeon(R) Processor",
+    "cpu_count": 8,
+    "rustc": "rustc 1.85.1 (4eb161250 2025-03-15) (built from a source tarball)"
+  },
+  "suite": {
+    "file": "benchmarks/eval_suite.json",
+    "labeling": "Hand-labeled by the authors (ML Innovations Research Lab / Korg) from human judgment of what a careful reader should flag, written before measuring. The analyzer was developed alongside these prompts, so treat the score as a regression baseline, not an independent benchmark."
+  },
+  "accuracy": {
+    "cases": 52,
+    "action_accuracy": 0.6731,
+    "action_correct": 35,
+    "pass_vs_intervene_accuracy": 0.8462,
+    "pass_vs_intervene_correct": 44,
+    "false_nags_on_clear_prompts": 2,
+    "missed_interventions": 6,
+    "gap_precision": 0.6234,
+    "gap_recall": 0.8276,
+    "gap_f1": 0.7111,
+    "gap_true_positives": 48,
+    "gap_false_positives": 29,
+    "gap_false_negatives": 10,
+    "exact_gap_set_matches": 29,
+    "per_category": {
+      "clear": {
+        "cases": 20,
+        "action_correct": 18,
+        "pass_vs_intervene_correct": 18
+      },
+      "underspecified": {
+        "cases": 20,
+        "action_correct": 13,
+        "pass_vs_intervene_correct": 16
+      },
+      "contradictory": {
+        "cases": 12,
+        "action_correct": 4,
+        "pass_vs_intervene_correct": 10
+      }
+    },
+    "plain_mode_changed_prompts": 28,
+    "plain_mode_mean_words_added": 27.9,
+    "plain_mode_max_words_added": 60,
+    "disagreements": [
+      {
+        "id": "clear-03",
+        "expected_action": "pass_through",
+        "got_action": "light_polish",
+        "score": 80,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "clear-06",
+        "expected_action": "pass_through",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": [
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "clear-15",
+        "expected_action": "pass_through",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS"
+        ]
+      },
+      {
+        "id": "clear-17",
+        "expected_action": "pass_through",
+        "got_action": "light_polish",
+        "score": 80,
+        "missing": [],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT",
+          "MISSING_CONSTRAINTS"
+        ]
+      },
+      {
+        "id": "clear-18",
+        "expected_action": "pass_through",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": [
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "clear-20",
+        "expected_action": "pass_through",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT"
+        ]
+      },
+      {
+        "id": "under-05",
+        "expected_action": "amplify",
+        "got_action": "amplify",
+        "score": 40,
+        "missing": [],
+        "extra": [
+          "VAGUE_VERBS_OR_QUANTIFIERS"
+        ]
+      },
+      {
+        "id": "under-08",
+        "expected_action": "amplify",
+        "got_action": "pass_through",
+        "score": 100,
+        "missing": [
+          "MISSING_AUDIENCE_OR_CONTEXT",
+          "MISSING_GOAL"
+        ],
+        "extra": []
+      },
+      {
+        "id": "under-09",
+        "expected_action": "light_polish",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "under-11",
+        "expected_action": "light_polish",
+        "got_action": "light_polish",
+        "score": 80,
+        "missing": [
+          "MISSING_OUTPUT_FORMAT"
+        ],
+        "extra": []
+      },
+      {
+        "id": "under-12",
+        "expected_action": "amplify",
+        "got_action": "light_polish",
+        "score": 70,
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "under-13",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 65,
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "under-14",
+        "expected_action": "amplify",
+        "got_action": "light_polish",
+        "score": 85,
+        "missing": [
+          "MISSING_GOAL"
+        ],
+        "extra": []
+      },
+      {
+        "id": "under-17",
+        "expected_action": "amplify",
+        "got_action": "amplify",
+        "score": 55,
+        "missing": [
+          "MISSING_AUDIENCE_OR_CONTEXT"
+        ],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_VERIFICATION"
+        ]
+      },
+      {
+        "id": "under-18",
+        "expected_action": "light_polish",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": []
+      },
+      {
+        "id": "under-20",
+        "expected_action": "amplify",
+        "got_action": "pass_through",
+        "score": 100,
+        "missing": [
+          "MISSING_GOAL"
+        ],
+        "extra": []
+      },
+      {
+        "id": "conflict-01",
+        "expected_action": "amplify",
+        "got_action": "amplify",
+        "score": 55,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "conflict-02",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 55,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "conflict-04",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 55,
+        "missing": [],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT",
+          "MISSING_CONSTRAINTS"
+        ]
+      },
+      {
+        "id": "conflict-05",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 30,
+        "missing": [],
+        "extra": [
+          "MISSING_GOAL",
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "conflict-06",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 55,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "conflict-07",
+        "expected_action": "light_polish",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [
+          "CONFLICTING_INSTRUCTIONS"
+        ],
+        "extra": [
+          "MISSING_VERIFICATION"
+        ]
+      },
+      {
+        "id": "conflict-08",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 45,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_VERIFICATION"
+        ]
+      },
+      {
+        "id": "conflict-09",
+        "expected_action": "light_polish",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [
+          "CONFLICTING_INSTRUCTIONS"
+        ],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT"
+        ]
+      },
+      {
+        "id": "conflict-10",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 65,
+        "missing": [],
+        "extra": [
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "conflict-11",
+        "expected_action": "light_polish",
+        "got_action": "light_polish",
+        "score": 80,
+        "missing": [
+          "CONFLICTING_INSTRUCTIONS"
+        ],
+        "extra": [
+          "MISSING_OUTPUT_FORMAT",
+          "MISSING_VERIFICATION"
+        ]
+      },
+      {
+        "id": "conflict-12",
+        "expected_action": "amplify",
+        "got_action": "amplify",
+        "score": 65,
+        "missing": [
+          "MISSING_GOAL"
+        ],
+        "extra": [
+          "CONFLICTING_INSTRUCTIONS"
+        ]
+      }
+    ]
+  },
+  "python_rust_parity": {
+    "compared": 208,
+    "identical": 208
+  },
+  "throughput": {
+    "python": {
+      "engine": "python",
+      "prompts": 52,
+      "iterations": 200,
+      "analyses": 10400,
+      "seconds": 0.43882,
+      "analyses_per_sec": 23699.9,
+      "us_per_analysis": 42.19
+    },
+    "rust": {
+      "engine": "rust",
+      "prompts": 52,
+      "iterations": 200,
+      "analyses": 10400,
+      "seconds": 0.105164,
+      "analyses_per_sec": 98893.4,
+      "us_per_analysis": 10.11
+    },
+    "rust_speedup": 4.2
+  }
+}

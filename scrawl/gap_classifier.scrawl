@@ -1,0 +1,101 @@
+# ═══════════════════════════════════════════════════════════════
+# Prompt Amplifier 1.0 · gap_classifier.scrawl - gap priority order and top severity · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs R1..R7 = 1 when a gap is present (ids in priority order, see
+# intent_scorer.scrawl). Severity: ids 1-2 high (3), ids 3-4 medium
+# (2), ids 5-7 low (1).
+# yields the id of every present gap, highest priority first, then
+# R20 = the highest severity present (0 when there are no gaps).
+# The host takes the first yield as the top gap.
+# This copy sets R2, R4 and R7; it yields [2, 4, 7, 3].
+#
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate
+# load). scrawl/check_scrawl.py renders that block for every input
+# combination, runs the program on the rosetta 1.4.0 VM and checks
+# the yields against prompt_amplifier/policy.py and the Rust binary
+# (rust/src/policy.rs).
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contact: ml.innovations.research.lab@gmail.com · Pheba, Mississippi
+# Contributor: Korg (AI assistant, Grok Bot) · Apache-2.0
+# https://github.com/ZodiacDog/Prompt-Amplifier
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2,R3,R4,R5,R6,R7 output=yields
+
+# @inputs-begin
+R9 = state.compare_and_swap(R2, expected=0, new=1)
+R9 = state.compare_and_swap(R4, expected=0, new=1)
+R9 = state.compare_and_swap(R7, expected=0, new=1)
+# @inputs-end
+
+if R1: goto c1 else: goto c1_done
+c1:
+R9 = state.compare_and_swap(R11, expected=0, new=1)
+yield R11
+c1_done:
+
+if R2: goto c2 else: goto c2_done
+c2:
+R9 = state.compare_and_swap(R12, expected=0, new=2)
+yield R12
+c2_done:
+
+if R3: goto c3 else: goto c3_done
+c3:
+R9 = state.compare_and_swap(R13, expected=0, new=3)
+yield R13
+c3_done:
+
+if R4: goto c4 else: goto c4_done
+c4:
+R9 = state.compare_and_swap(R14, expected=0, new=4)
+yield R14
+c4_done:
+
+if R5: goto c5 else: goto c5_done
+c5:
+R9 = state.compare_and_swap(R15, expected=0, new=5)
+yield R15
+c5_done:
+
+if R6: goto c6 else: goto c6_done
+c6:
+R9 = state.compare_and_swap(R16, expected=0, new=6)
+yield R16
+c6_done:
+
+if R7: goto c7 else: goto c7_done
+c7:
+R9 = state.compare_and_swap(R17, expected=0, new=7)
+yield R17
+c7_done:
+
+# highest severity
+if R1: goto high
+if R2: goto high
+if R3: goto medium
+if R4: goto medium
+if R5: goto low
+if R6: goto low
+if R7: goto low else: goto none
+
+high:
+R9 = state.compare_and_swap(R20, expected=0, new=3)
+yield R20
+halt
+
+medium:
+R9 = state.compare_and_swap(R20, expected=0, new=2)
+yield R20
+halt
+
+low:
+R9 = state.compare_and_swap(R20, expected=0, new=1)
+yield R20
+halt
+
+none:
+yield R20
+halt

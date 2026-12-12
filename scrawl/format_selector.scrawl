@@ -1,0 +1,101 @@
+# ═══════════════════════════════════════════════════════════════
+# Prompt Amplifier 1.0 · format_selector.scrawl - output format and amplification mode · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs: R1 = requested format (1 plain, 2 markdown, 3 xml, 4 scrawl;
+#              anything else falls back to plain)
+#         R2 = action (1 pass_through, 2 light_polish, 3 amplify)
+# yields R10 = format id, then R11 = mode:
+#   0 = return the prompt unchanged   1 = append the top gap fixes
+#   2 = add every shown gap fix (structured formats always use 2)
+# For plain: pass_through -> 0, light_polish -> 1, anything else -> 2.
+# This copy sets R1 = 1, R2 = 2; it yields [1, 1].
+#
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate
+# load). scrawl/check_scrawl.py renders that block for every input
+# combination, runs the program on the rosetta 1.4.0 VM and checks
+# the yields against prompt_amplifier/policy.py and the Rust binary
+# (rust/src/policy.rs).
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contact: ml.innovations.research.lab@gmail.com · Pheba, Mississippi
+# Contributor: Korg (AI assistant, Grok Bot) · Apache-2.0
+# https://github.com/ZodiacDog/Prompt-Amplifier
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2 output=R10,R11
+
+# @inputs-begin
+R9 = state.compare_and_swap(R1, expected=0, new=1)
+R9 = state.compare_and_swap(R2, expected=0, new=2)
+# @inputs-end
+
+state.store(addr=20, R1)
+if R20: goto f1 else: goto plain
+f1:
+loop R20: goto f1_chk
+f1_chk:
+if R20: goto f2 else: goto plain
+f2:
+loop R20: goto f2_chk
+f2_chk:
+if R20: goto f3 else: goto markdown
+f3:
+loop R20: goto f3_chk
+f3_chk:
+if R20: goto f4 else: goto xml
+f4:
+loop R20: goto f4_chk
+f4_chk:
+if R20: goto plain else: goto scrawl_fmt
+
+markdown:
+R9 = state.compare_and_swap(R10, expected=0, new=2)
+R9 = state.compare_and_swap(R11, expected=0, new=2)
+yield R10
+yield R11
+halt
+
+xml:
+R9 = state.compare_and_swap(R10, expected=0, new=3)
+R9 = state.compare_and_swap(R11, expected=0, new=2)
+yield R10
+yield R11
+halt
+
+scrawl_fmt:
+R9 = state.compare_and_swap(R10, expected=0, new=4)
+R9 = state.compare_and_swap(R11, expected=0, new=2)
+yield R10
+yield R11
+halt
+
+plain:
+R9 = state.compare_and_swap(R10, expected=0, new=1)
+state.store(addr=21, R2)
+if R21: goto p1 else: goto mode2
+p1:
+loop R21: goto p1_chk
+p1_chk:
+if R21: goto p2 else: goto mode0
+p2:
+loop R21: goto p2_chk
+p2_chk:
+if R21: goto mode2 else: goto mode1
+
+mode0:
+yield R10
+yield R11
+halt
+
+mode1:
+R9 = state.compare_and_swap(R11, expected=0, new=1)
+yield R10
+yield R11
+halt
+
+mode2:
+R9 = state.compare_and_swap(R11, expected=0, new=2)
+yield R10
+yield R11
+halt

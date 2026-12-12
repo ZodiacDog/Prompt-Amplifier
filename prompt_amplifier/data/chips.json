@@ -1,0 +1,74 @@
+[
+  {
+    "id": "no-fluff",
+    "label": "No fluff",
+    "category": "style",
+    "text": "No filler or preamble; get straight to the answer."
+  },
+  {
+    "id": "ask-first",
+    "label": "Ask 3 clarifying questions first",
+    "category": "process",
+    "text": "Before you start, ask me up to 3 clarifying questions if anything is unclear."
+  },
+  {
+    "id": "cite-sources",
+    "label": "Cite sources only",
+    "category": "accuracy",
+    "text": "Only state facts you can cite, and give a source for each one."
+  },
+  {
+    "id": "table",
+    "label": "Return as a table",
+    "category": "format",
+    "text": "Return the result as a table."
+  },
+  {
+    "id": "assumptions",
+    "label": "Mark assumptions in [brackets]",
+    "category": "accuracy",
+    "text": "Mark every assumption you make in [brackets]."
+  },
+  {
+    "id": "verify",
+    "label": "Include verification steps",
+    "category": "accuracy",
+    "text": "Include steps I can use to verify the result is correct."
+  },
+  {
+    "id": "under-200",
+    "label": "Keep under 200 words",
+    "category": "format",
+    "text": "Keep it under 200 words."
+  },
+  {
+    "id": "step-by-step",
+    "label": "Step-by-step reasoning",
+    "category": "process",
+    "text": "Work through it step by step and show the key steps."
+  },
+  {
+    "id": "plain-language",
+    "label": "Plain language",
+    "category": "style",
+    "text": "Use plain language a non-expert can follow."
+  },
+  {
+    "id": "two-examples",
+    "label": "Give 2 examples",
+    "category": "format",
+    "text": "Include 2 concrete examples."
+  },
+  {
+    "id": "json-only",
+    "label": "Output as JSON",
+    "category": "format",
+    "text": "Return valid JSON only, with no extra text."
+  },
+  {
+    "id": "say-unsure",
+    "label": "Say when unsure",
+    "category": "accuracy",
+    "text": "If you are not sure about something, say so instead of guessing."
+  }
+]

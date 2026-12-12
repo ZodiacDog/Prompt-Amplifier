@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "prompt-amplifier"
+version = "1.0.0"
+description = "Model-agnostic, offline-first intent linter, fluency coach, pre-write workbench and prompt library for any AI/SI. Python, Rust and SCRAWL."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.10"
+authors = [
+    { name = "Michael L. McKnight (ML Innovations Research Lab)", email = "ml.innovations.research.lab@gmail.com" },
+    { name = "Korg (AI assistant, Grok Bot)" },
+]
+keywords = ["prompt", "prompt-engineering", "llm", "ai", "linter", "prompt-library", "offline", "scrawl"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Environment :: Console",
+    "Environment :: Web Environment",
+    "Intended Audience :: Developers",
+    "Intended Audience :: End Users/Desktop",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+    "Topic :: Text Processing :: Linguistic",
+]
+# Zero runtime dependencies: standard library only.
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/ZodiacDog/Prompt-Amplifier"
+Issues = "https://github.com/ZodiacDog/Prompt-Amplifier/issues"
+
+[project.scripts]
+prompt-amp = "prompt_amplifier.cli:main"
+
+[tool.setuptools]
+packages = ["prompt_amplifier"]
+
+[tool.setuptools.package-data]
+prompt_amplifier = ["data/*.json", "web/*"]

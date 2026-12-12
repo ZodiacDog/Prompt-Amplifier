@@ -1,0 +1,130 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  SCRAWL_TAG: v1.4.0
+
+jobs:
+  python:
+    # Pure-stdlib engine, CLI, library, HTTP API and AI hook (mock endpoint). Tests that need the
+    # Rust binary or rosetta skip here; the parity job runs them with both present and required.
+    name: Python ${{ matrix.python-version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13"]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Install (no third-party dependencies)
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install .
+          prompt-amp --version
+      - name: Unit, library, CLI, API and AI-hook tests
+        run: python -m unittest discover -s tests -t . -v
+      - name: CLI smoke test
+        run: |
+          prompt-amp analyze "What is the capital of France?" --fail-under 90
+          if prompt-amp analyze "Make it better" --fail-under 60; then echo "expected exit 1"; exit 1; fi
+          prompt-amp amplify --format markdown "Write a blog post about remote work productivity tips"
+
+  rust:
+    name: Rust (test, clippy, release build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: rust
+    steps:
+      - uses: actions/checkout@v5
+      - name: Install Rust (stable, clippy)
+        run: |
+          rustup toolchain install stable --profile minimal --component clippy
+          rustup default stable
+          cargo --version
+      - name: cargo test
+        run: cargo test --locked
+      - name: cargo clippy (warnings are errors)
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Release build
+        run: cargo build --locked --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: prompt-amp-rs
+          path: rust/target/release/prompt-amp-rs
+          if-no-files-found: error
+
+  scrawl:
+    # Compile every SCRAWL program with the real rosetta 1.4.0, check the byte-for-byte
+    # decompile/recompile round trip, and run every input combination on the SCRAWL VM against
+    # Python and Rust.
+    name: SCRAWL (rosetta v1.4.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: rust
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install rosetta from the SCRAWL tag
+        run: cargo install --locked --git https://github.com/ZodiacDog/SCRAWL-v1.1 --tag "$SCRAWL_TAG" --bin rosetta
+      - uses: actions/download-artifact@v4
+        with:
+          name: prompt-amp-rs
+          path: bin
+      - name: Three-way SCRAWL check
+        run: |
+          chmod +x bin/prompt-amp-rs
+          rosetta --version
+          python scrawl/check_scrawl.py --rust bin/prompt-amp-rs
+
+  parity:
+    # Everything together, nothing allowed to skip: Python vs Rust on a 1,500+ prompt corpus,
+    # both HTTP servers, shared library file, SCRAWL VM tables, and the measured benchmark.
+    name: Cross-language parity + benchmark
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    needs: rust
+    env:
+      PROMPT_AMP_REQUIRE_RUST: "1"
+      PROMPT_AMP_REQUIRE_ROSETTA: "1"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - name: Install rosetta from the SCRAWL tag
+        run: cargo install --locked --git https://github.com/ZodiacDog/SCRAWL-v1.1 --tag "$SCRAWL_TAG" --bin rosetta
+      - uses: actions/download-artifact@v4
+        with:
+          name: prompt-amp-rs
+          path: bin
+      - name: Full test suite with Rust and rosetta required
+        run: |
+          chmod +x bin/prompt-amp-rs
+          export PROMPT_AMP_RS="$PWD/bin/prompt-amp-rs"
+          python -m unittest discover -s tests -t . -v
+      - name: Benchmark (eval accuracy, Python vs Rust)
+        run: python benchmarks/run_bench.py --rust bin/prompt-amp-rs --out bench-ci.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: benchmark-results
+          path: bench-ci.json

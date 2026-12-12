@@ -1,0 +1,104 @@
+# ═══════════════════════════════════════════════════════════════
+# Prompt Amplifier 1.0 · coach_policy.scrawl - clarifying-question budget and zero-nag rule · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs: R1 = action (1 pass_through, 2 light_polish, 3 amplify)
+#         R2 = number of gaps found (0-7)
+#         R3 = 1 when a high-severity gap is present
+# Rules: pass-through (or any unknown action) asks nothing and hides
+# the gap cards. Light polish asks 1 question (2 with a high-severity
+# gap); amplify asks up to 3. Never more questions than gaps.
+# yields R10 = question budget, then R11 = show gap cards (0/1).
+# This copy sets R1 = 3, R2 = 2; it yields [2, 1].
+#
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate
+# load). scrawl/check_scrawl.py renders that block for every input
+# combination, runs the program on the rosetta 1.4.0 VM and checks
+# the yields against prompt_amplifier/policy.py and the Rust binary
+# (rust/src/policy.rs).
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contact: ml.innovations.research.lab@gmail.com · Pheba, Mississippi
+# Contributor: Korg (AI assistant, Grok Bot) · Apache-2.0
+# https://github.com/ZodiacDog/Prompt-Amplifier
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2,R3 output=R10,R11
+
+# @inputs-begin
+R9 = state.compare_and_swap(R1, expected=0, new=3)
+R9 = state.compare_and_swap(R2, expected=0, new=2)
+# @inputs-end
+
+# which action? count a copy of R1 down
+state.store(addr=20, R1)
+if R20: goto a_dec1 else: goto silent
+a_dec1:
+loop R20: goto a_chk1
+a_chk1:
+if R20: goto a_dec2 else: goto silent
+a_dec2:
+loop R20: goto a_chk2
+a_chk2:
+if R20: goto a_dec3 else: goto light
+a_dec3:
+loop R20: goto a_chk3
+a_chk3:
+if R20: goto silent else: goto amplify
+
+light:
+R9 = state.compare_and_swap(R11, expected=0, new=1)
+if R3: goto cap2 else: goto cap1
+
+amplify:
+R9 = state.compare_and_swap(R11, expected=0, new=1)
+state.store(addr=22, R2)
+if R22: goto c3_dec1 else: goto b0
+c3_dec1:
+loop R22: goto c3_chk1
+c3_chk1:
+if R22: goto c3_dec2 else: goto b1
+c3_dec2:
+loop R22: goto c3_chk2
+c3_chk2:
+if R22: goto b3 else: goto b2
+
+cap1:
+if R2: goto b1 else: goto b0
+
+cap2:
+state.store(addr=21, R2)
+if R21: goto c2_dec else: goto b0
+c2_dec:
+loop R21: goto c2_chk
+c2_chk:
+if R21: goto b2 else: goto b1
+
+# zero-nag: no questions, no gap cards
+silent:
+yield R10
+yield R11
+halt
+
+b0:
+yield R10
+yield R11
+halt
+
+b1:
+R9 = state.compare_and_swap(R10, expected=0, new=1)
+yield R10
+yield R11
+halt
+
+b2:
+R9 = state.compare_and_swap(R10, expected=0, new=2)
+yield R10
+yield R11
+halt
+
+b3:
+R9 = state.compare_and_swap(R10, expected=0, new=3)
+yield R10
+yield R11
+halt

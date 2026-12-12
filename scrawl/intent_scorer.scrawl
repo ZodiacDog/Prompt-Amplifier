@@ -1,0 +1,159 @@
+# ═══════════════════════════════════════════════════════════════
+# Prompt Amplifier 1.0 · intent_scorer.scrawl - clarity score and action gate · SCRAWL (ROSETTA v1.4.0)
+#
+# Inputs R1..R7 = 1 when a gap is present, in priority order:
+#   R1 MISSING_GOAL (35)        R2 CONFLICTING_INSTRUCTIONS (25)
+#   R3 VAGUE_VERBS_OR_QUANTIFIERS (15)   R4 MISSING_VERIFICATION (10)
+#   R5 MISSING_OUTPUT_FORMAT (10)        R6 MISSING_CONSTRAINTS (10)
+#   R7 MISSING_AUDIENCE_OR_CONTEXT (10)
+# Score R10 starts at 100; each present gap subtracts its weight,
+# floored at 0 (SCRAWL has no subtract opcode, so 'loop' counts the
+# weight down one step at a time and the score with it).
+# yields R10 = clarity score (0-100), then R11 = action:
+#   1 = pass_through (score >= 90)  2 = light_polish (>= 70)  3 = amplify
+# This copy sets R3 and R5 (vague wording + no output format);
+# it yields [75, 2].
+#
+# Inputs are set by the host as compare-and-swap lines between
+# '# @inputs-begin' and '# @inputs-end' (SCRAWL has no immediate
+# load). scrawl/check_scrawl.py renders that block for every input
+# combination, runs the program on the rosetta 1.4.0 VM and checks
+# the yields against prompt_amplifier/policy.py and the Rust binary
+# (rust/src/policy.rs).
+#
+# Author: Michael L. McKnight (ML) · ML Innovations Research Lab
+# Contact: ml.innovations.research.lab@gmail.com · Pheba, Mississippi
+# Contributor: Korg (AI assistant, Grok Bot) · Apache-2.0
+# https://github.com/ZodiacDog/Prompt-Amplifier
+# ═══════════════════════════════════════════════════════════════
+
+# @policy inputs=R1,R2,R3,R4,R5,R6,R7 output=R10,R11
+
+# @inputs-begin
+R9 = state.compare_and_swap(R3, expected=0, new=1)
+R9 = state.compare_and_swap(R5, expected=0, new=1)
+# @inputs-end
+
+R9 = state.compare_and_swap(R10, expected=0, new=100)
+
+# gap 1: MISSING_GOAL, weight 35
+if R1: goto g1 else: goto g1_done
+g1:
+R9 = state.compare_and_swap(R21, expected=0, new=35)
+g1_step:
+if R10: goto g1_dec else: goto g1_done
+g1_dec:
+loop R10: goto g1_next
+g1_next:
+loop R21: goto g1_step
+g1_done:
+
+# gap 2: CONFLICTING_INSTRUCTIONS, weight 25
+if R2: goto g2 else: goto g2_done
+g2:
+R9 = state.compare_and_swap(R22, expected=0, new=25)
+g2_step:
+if R10: goto g2_dec else: goto g2_done
+g2_dec:
+loop R10: goto g2_next
+g2_next:
+loop R22: goto g2_step
+g2_done:
+
+# gap 3: VAGUE_VERBS_OR_QUANTIFIERS, weight 15
+if R3: goto g3 else: goto g3_done
+g3:
+R9 = state.compare_and_swap(R23, expected=0, new=15)
+g3_step:
+if R10: goto g3_dec else: goto g3_done
+g3_dec:
+loop R10: goto g3_next
+g3_next:
+loop R23: goto g3_step
+g3_done:
+
+# gap 4: MISSING_VERIFICATION, weight 10
+if R4: goto g4 else: goto g4_done
+g4:
+R9 = state.compare_and_swap(R24, expected=0, new=10)
+g4_step:
+if R10: goto g4_dec else: goto g4_done
+g4_dec:
+loop R10: goto g4_next
+g4_next:
+loop R24: goto g4_step
+g4_done:
+
+# gap 5: MISSING_OUTPUT_FORMAT, weight 10
+if R5: goto g5 else: goto g5_done
+g5:
+R9 = state.compare_and_swap(R25, expected=0, new=10)
+g5_step:
+if R10: goto g5_dec else: goto g5_done
+g5_dec:
+loop R10: goto g5_next
+g5_next:
+loop R25: goto g5_step
+g5_done:
+
+# gap 6: MISSING_CONSTRAINTS, weight 10
+if R6: goto g6 else: goto g6_done
+g6:
+R9 = state.compare_and_swap(R26, expected=0, new=10)
+g6_step:
+if R10: goto g6_dec else: goto g6_done
+g6_dec:
+loop R10: goto g6_next
+g6_next:
+loop R26: goto g6_step
+g6_done:
+
+# gap 7: MISSING_AUDIENCE_OR_CONTEXT, weight 10
+if R7: goto g7 else: goto g7_done
+g7:
+R9 = state.compare_and_swap(R27, expected=0, new=10)
+g7_step:
+if R10: goto g7_dec else: goto g7_done
+g7_dec:
+loop R10: goto g7_next
+g7_next:
+loop R27: goto g7_step
+g7_done:
+
+# action gate: count a copy of the score down 90 times (then 70 times)
+state.store(addr=30, R10)
+R9 = state.compare_and_swap(R31, expected=0, new=90)
+pass_test:
+if R30: goto pass_dec else: goto not_pass
+pass_dec:
+loop R30: goto pass_next
+pass_next:
+loop R31: goto pass_test
+
+# score >= 90: pass-through
+R9 = state.compare_and_swap(R11, expected=0, new=1)
+yield R10
+yield R11
+halt
+
+not_pass:
+state.store(addr=32, R10)
+R9 = state.compare_and_swap(R33, expected=0, new=70)
+light_test:
+if R32: goto light_dec else: goto amplify
+light_dec:
+loop R32: goto light_next
+light_next:
+loop R33: goto light_test
+
+# 70 <= score < 90: light polish
+R9 = state.compare_and_swap(R11, expected=0, new=2)
+yield R10
+yield R11
+halt
+
+amplify:
+R9 = state.compare_and_swap(R11, expected=0, new=3)
+yield R10
+yield R11
+halt
