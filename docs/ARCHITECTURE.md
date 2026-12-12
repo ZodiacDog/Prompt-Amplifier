@@ -100,6 +100,18 @@ prompts, and runs `tools/ui_smoke.mjs`, which drives headless Chrome over the De
 drag-and-drop, drag-out from the handle and from the card, Apply fix, live question answers, the
 diff, card reordering, and zero console errors. `--screenshot` writes the README image.
 
+## Browser demo (docs/)
+
+GitHub Pages serves `docs/` as a static site. `tools/build_demo.py` copies `app.js`, `style.css` and
+`favicon.svg` unchanged from `prompt_amplifier/web/`, writes `index.html` with three small changes
+(demo label, repo link, two extra scripts), and embeds the three data files in `data.js` so the page
+also works from file://. `docs/engine.js` is a hand-written JavaScript port of `analyzer.py`,
+`policy.py` and `library.py`; it sets `window.PromptAmplifierLocalApi`, which `app.js` calls instead
+of `fetch` and which answers the same `/api/*` routes as `server.py`, with the library in
+`localStorage`. `tests/test_demo.py` checks that docs/ is current and runs the engine under Node
+(`tools/js_batch.mjs`) on the parity corpus and the starters, requiring output identical to Python
+and to Rust. `tools/ui_smoke.sh static|static-file` runs the browser checks on it.
+
 ## Server security model
 
 The server is a single-user local tool. It binds `127.0.0.1` by default. When bound to loopback it
@@ -122,10 +134,11 @@ supports http only.
 
 | Check | Where |
 |-------|-------|
-| Unit tests for analyzer, policy, library, CLI, server and AI hook | `tests/` (95), `rust/src/*` (27) |
+| Unit tests for analyzer, policy, library, CLI, server, AI hook and demos | `tests/` (99), `rust/src/*` (27) |
+| Browser demo engine = Python = Rust on 1,610 inputs | `tests/test_demo.py` |
 | Python = Rust on 1,590 seeded prompts × formats × answers, both benchmark suites and policy tables | `tests/test_parity.py` |
 | One HTTP contract run against both servers | `tests/test_server.py` |
 | SCRAWL compile, lossless round trip, 637 VM runs = Python = Rust | `scrawl/check_scrawl.py`, `tests/test_scrawl_parity.py` |
 | Accuracy (52-case suite and frozen 20-case held-out suite) and speed | `benchmarks/run_bench.py` → `benchmarks/results.json` |
-| The web workbench in a real browser, against both servers | `tools/ui_smoke.sh` |
+| The web workbench in a real browser, against both servers and as the static demo | `tools/ui_smoke.sh` |
 | All of the above on every push | `.github/workflows/ci.yml` |

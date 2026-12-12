@@ -9,6 +9,9 @@
 //
 //   node tools/ui_smoke.mjs --url http://127.0.0.1:8765 [--open ID] [--screenshot docs/workbench-preview.png]
 //                            [--chrome /usr/bin/google-chrome] [--width 1600 --height 1000]
+//   node tools/ui_smoke.mjs --static --page file:///path/to/docs/index.html     (the zero-install demo)
+// With --static there is no server: the page's own engine (docs/engine.js) answers /api/* calls, the
+// test seeds its prompt through that engine, and it also checks that the library survives a reload.
 import { spawn } from "node:child_process";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -18,7 +21,10 @@ const args = Object.fromEntries(process.argv.slice(2).reduce((acc, a, i, all) =>
   if (a.startsWith("--")) acc.push([a.slice(2), all[i + 1] && !all[i + 1].startsWith("--") ? all[i + 1] : "1"]);
   return acc;
 }, []));
+const STATIC = Boolean(args.static);
 const BASE = (args.url || "http://127.0.0.1:8765").replace(/\/$/, "");
+const PAGE = args.page || BASE + "/";
+const ORIGIN = PAGE.startsWith("file:") ? "file://" : new URL(PAGE).origin;
 const W = Number(args.width || 1600), H = Number(args.height || 1000);
 const CHROME = args.chrome || process.env.CHROME || "google-chrome";
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -30,6 +36,10 @@ function check(name, ok, detail = "") {
 }
 
 async function api(path, method = "GET", body) {
+  if (STATIC) {
+    const init = { method, headers: {}, body: body ? JSON.stringify(body) : undefined };
+    return js("PromptAmplifierLocalApi(" + JSON.stringify(path) + ", " + JSON.stringify(init) + ").then((r) => r.json())");
+  }
   const res = await fetch(BASE + path, { method, headers: body ? { "Content-Type": "application/json" } : {},
     body: body ? JSON.stringify(body) : undefined });
   return res.json();
@@ -114,13 +124,20 @@ try {
   await Promise.all([send("Runtime.enable"), send("Log.enable"), send("Page.enable")]);
   await send("Emulation.setDeviceMetricsOverride", { width: W, height: H, deviceScaleFactor: 1, mobile: false });
   await send("Emulation.setFocusEmulationEnabled", { enabled: true });
-  await send("Browser.grantPermissions", { origin: BASE, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] }).catch(() => {});
+  await send("Browser.grantPermissions", { origin: ORIGIN, permissions: ["clipboardReadWrite", "clipboardSanitizedWrite"] }).catch(() => {});
   await send("Input.setInterceptDrags", { enabled: true });
 
-  const url = BASE + "/" + (args.open ? "?open=" + encodeURIComponent(args.open) : "");
-  const loaded = once("Page.loadEventFired", 8000);
-  await send("Page.navigate", { url });
-  await loaded;
+  const go = async (url) => { const loaded = once("Page.loadEventFired", 8000); await send("Page.navigate", { url }); await loaded; };
+  let openId = args.open;
+  if (STATIC) {
+    // No server: load the demo once, then add the test prompt through the page's own engine.
+    await go(PAGE);
+    check("demo engine answers /api/health", (await api("/api/health")).engine === "in-browser JS");
+    const seeded = await api("/api/library", "POST", { title: "Remote work blog post", folder: "Blog", tags: ["writing", "draft", "blog"],
+      body: "Write a blog post about remote work for my team. Keep it brief but comprehensive, and make it more engaging." });
+    openId = seeded.id;
+  }
+  await go(PAGE + (openId ? "?open=" + encodeURIComponent(openId) : ""));
   check("analysis rendered", await waitFor("document.querySelector('#score').textContent !== '–'", 6000),
     await js("document.querySelector('#score').textContent + ' ' + document.querySelector('#action-badge').textContent"));
   await sleep(500);
@@ -193,6 +210,9 @@ try {
     await js("document.querySelector('.gap button').click()");
     check("Apply fix adds the fix line to the draft", await js("document.querySelector('#draft').value.includes(" + JSON.stringify(fix) + ")"));
   }
+  await js("(() => { const d = document.querySelector('#draft'); d.value = 'What is the capital of France?'; d.dispatchEvent(new Event('input')); })()");
+  await waitFor("state.analysis && state.analysis.prompt === 'What is the capital of France?'", 3000);
+  check("clear question passes through untouched (zero nag)", await js("state.analysis.action === 'pass_through' && state.analysis.amplified === state.analysis.prompt && !document.querySelector('#clear-note').hidden && document.querySelector('#gaps-wrap').hidden"));
   await js("(() => { const d = document.querySelector('#draft'); d.value = 'Explain quantum computing'; d.dispatchEvent(new Event('input')); })()");
   await waitFor("state.analysis && state.analysis.prompt === 'Explain quantum computing'", 3000);
   check("broad ask gets light polish", await js("state.analysis.action") === "light_polish", await js("state.analysis.gaps.map(g => g.code).join(',')"));
@@ -218,6 +238,17 @@ try {
   const after = (await api("/api/library?sort=custom")).prompts.map((p) => p.id);
   check("library card drag-and-drop reorders", after[0] === before[1] && after[1] === before[0], before.slice(0, 2).join(",") + " -> " + after.slice(0, 2).join(","));
 
+  if (STATIC) {
+    // The library lives in localStorage: a saved edit and the new order survive a full reload.
+    await go(PAGE);
+    await waitFor("document.querySelectorAll('#lib-list .card').length > 0", 3000);
+    const reloaded = (await api("/api/library?sort=custom")).prompts;
+    check("library survives a reload (localStorage)", reloaded[0].id === after[0] && reloaded.some((p) => p.title.endsWith(" v2")),
+      reloaded.length + " prompts");
+    const md = await js("PromptAmplifierLocalApi('/api/export?format=markdown').then((r) => r.text())");
+    const imp = await api("/api/import", "POST", { content: md, format: "markdown", mode: "merge" });
+    check("export Markdown then import it back round-trips", imp.imported === reloaded.length && imp.added === 0, JSON.stringify(imp));
+  }
   check("zero JS console errors", consoleErrors.length === 0, consoleErrors.slice(0, 3).join(" | "));
 } catch (e) {
   check("smoke run completed", false, e.message);

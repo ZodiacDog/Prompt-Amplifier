@@ -2,6 +2,16 @@
 
 **Say exactly what you mean, to any AI.**
 
+[![CI](https://github.com/ZodiacDog/Prompt-Amplifier/actions/workflows/ci.yml/badge.svg)](https://github.com/ZodiacDog/Prompt-Amplifier/actions/workflows/ci.yml)
+
+**[▶ Live interactive demo](https://zodiacdog.github.io/Prompt-Amplifier/)**: the full workbench in your
+browser, nothing to install · **[Quick CLI demo](#quick-cli-demo)**: `python3 demo/run_demo.py`
+
+[![The Prompt Amplifier workbench: library on the left, draft and building blocks in the middle, clarity score, amplified prompt with Copy and Drag out, and coaching on the right](docs/workbench-preview.png)](https://zodiacdog.github.io/Prompt-Amplifier/)
+
+*The workbench at 1600×1000 (Python server), captured by the headless-Chrome smoke test. Click it to open the live
+demo.*
+
 Prompt Amplifier is a free, offline pre-write workbench for anyone who works with AI: Grok, Claude,
 ChatGPT, Gemini, or a model running on your own machine. You draft your prompt calmly, it points out
 the few things that would actually change the answer (a missing goal, a request too broad to answer
@@ -20,16 +30,43 @@ whatever AI you use.
 - **Private by default.** Runs on your computer with no accounts and no internet. An AI rewrite
   through your own endpoint is optional and off unless you turn it on.
 
-![The Prompt Amplifier workbench: library on the left, draft and building blocks in the middle, clarity score, amplified prompt with Copy and Drag out, and coaching on the right](docs/workbench-preview.png)
-
-*The workbench at 1600×1000, served by the Python engine and captured by the headless-Chrome smoke
-test (`docs/workbench-preview.png`).*
-
 Built three ways, all checked against each other: **Python** (standard library only), **Rust** (no
 external crates), and **SCRAWL** (the scoring and coaching policy as SCRAWL v1.4 programs, run on
 the real `rosetta` 1.4.0 VM).
 
 ---
+
+## Try it
+
+### Live interactive demo
+
+**https://zodiacdog.github.io/Prompt-Amplifier/** runs the same three-pane workbench entirely in your
+browser: no install, no server, no account. Write or pick a prompt, click or drag building blocks
+into it, watch a clear prompt pass straight through while a vague one gets amplified, answer the
+quick questions, flip Before/After, switch between Plain, Markdown, XML and SCRAWL, then copy or drag
+the result into any AI chat.
+
+How it works: the page uses the real workbench files (`app.js`, `style.css`, `index.html` copied by
+`tools/build_demo.py`) and a JavaScript port of the analyzer and policy (`docs/engine.js`) that reads
+the same `lexicon.json`, `chips.json` and `starters.json`. The tests require the browser engine to
+give **exactly the same analysis as Python and Rust** on 1,610 inputs (the full parity corpus plus
+every starter in every format). Your saved prompts stay in that browser's `localStorage`; nothing is
+sent anywhere. Use Export to keep a copy. You can also open `docs/index.html` straight from a clone.
+
+### Quick CLI demo
+
+```bash
+git clone https://github.com/ZodiacDog/Prompt-Amplifier && cd Prompt-Amplifier
+python3 demo/run_demo.py        # Python 3.10+, nothing to install
+demo/demo.sh                    # same tour; builds the Rust engine first if cargo is available
+```
+
+Six short steps, each printing the exact command it runs so you can copy it: a clear prompt that
+passes through untouched, an underspecified one that gets amplified with three clarifying questions
+(then answered), a broad ask and a topic-only ask, a contradiction caught ("short" vs "at least 5000
+words"), one prompt in all four output formats, and Python vs Rust analyzing both benchmark suites
+side by side (outputs compared, speed measured live on your machine). It ends with how to start the
+local workbench; `python3 demo/run_demo.py --serve` starts it for you.
 
 ## Quick start
 
@@ -174,20 +211,24 @@ Raw numbers: [`benchmarks/results.json`](benchmarks/results.json).
 
 | Suite | Count | Result |
 |-------|------:|--------|
-| Python (`python -m unittest discover -s tests -t .`) | 95 | all pass, 0 skipped |
+| Python (`python -m unittest discover -s tests -t .`) | 99 | all pass, 0 skipped |
 | Rust (`cargo test`) | 27 | all pass |
 | `cargo clippy --all-targets -- -D warnings` | – | 0 warnings |
 | SCRAWL VM tables (`scrawl/check_scrawl.py --rust`) | 637 input combinations across 4 programs | SCRAWL VM = Python = Rust on all 637 |
 | Python vs Rust analyzer | 1,590 corpus prompts (all formats, with answers) + 288 suite × format outputs | identical JSON on every one |
-| Web workbench in headless Chrome (`tools/ui_smoke.sh python|rust`) | 23 checks per server | all pass on both servers, 0 JS console errors |
+| Browser demo engine (`docs/engine.js`) vs Python and Rust | 1,610 inputs (parity corpus + 5 starters × 4 formats) | identical JSON on every one |
+| Web workbench in headless Chrome (`tools/ui_smoke.sh python|rust`) | 24 checks per server | all pass on both servers, 0 JS console errors |
+| Browser demo in headless Chrome (`tools/ui_smoke.sh static|static-file`) | 27 checks, served like GitHub Pages and opened from file:// | all pass both ways, 0 JS console errors |
 
-The 95 Python tests include the HTTP API contract run against **both** servers, CLI tests run against
+The 99 Python tests include the HTTP API contract run against **both** servers, CLI tests run against
 **both** CLIs, the shared library file written by one engine and read by the other, the AI hook
 against a local mock endpoint, and SCRAWL-format output compiled and run on `rosetta`. The UI
 check drives real Chrome: Copy, Drag out and Export/Import visible without scrolling at 1600×1000,
 Copy pinned while the coach pane scrolls, Ctrl/⌘+S and Ctrl/⌘+Shift+C, chip click and chip
 drag-and-drop into the draft, drag-out carrying the current amplified prompt, Apply fix, live
-question answers, the Before/After diff, and library card drag-to-reorder.
+question answers, a clear question passing through with no coaching shown, the Before/After diff,
+and library card drag-to-reorder. On the static demo it also checks that the library survives a
+reload and that a Markdown export imports back losslessly.
 
 **Accuracy.** Two labeled suites, reported separately:
 
@@ -246,6 +287,8 @@ python -m unittest discover -s tests -t .                      # parity tests us
 python scrawl/check_scrawl.py --rust rust/target/release/prompt-amp-rs
 python benchmarks/run_bench.py --rust rust/target/release/prompt-amp-rs
 tools/ui_smoke.sh python && tools/ui_smoke.sh rust             # Node 22+ and Chrome/Chromium
+tools/ui_smoke.sh static && tools/ui_smoke.sh static-file      # the browser demo in docs/
+python3 demo/run_demo.py                                       # the CLI tour
 ```
 
 `rosetta` 1.4.0: `cargo install --git https://github.com/ZodiacDog/SCRAWL-v1.1 --tag v1.4.0 --bin rosetta`.
@@ -265,10 +308,13 @@ prompt_amplifier/     Python engine (stdlib only)
 rust/                 Rust engine (no external crates): prompt-amp-rs
   src/                main.rs, analyzer.rs, policy.rs, library.rs, server.rs, json.rs, ai.rs
 scrawl/               SCRAWL v1.4 programs + check_scrawl.py (rosetta compile, round trip, VM tables)
-tests/                unit, API, CLI, library interop, Python-vs-Rust and SCRAWL parity tests
-tools/                ui_smoke.sh + ui_smoke.mjs: headless-Chrome check of the web workbench
+tests/                unit, API, CLI, library interop, Python-vs-Rust, JS demo and SCRAWL parity tests
+tools/                ui_smoke.sh + ui_smoke.mjs (headless Chrome), build_demo.py, js_batch.mjs
 benchmarks/           eval_suite.json, heldout_suite.json, run_bench.py, results.json
-docs/                 ARCHITECTURE.md, workbench-preview.png
+demo/                 run_demo.py + demo.sh: the CLI tour
+docs/                 GitHub Pages demo: index.html, engine.js (JS engine), data.js, app.js, style.css
+                      (generated by tools/build_demo.py except engine.js); ARCHITECTURE.md,
+                      workbench-preview.png
 ```
 
 ## License and credits

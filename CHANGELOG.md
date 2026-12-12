@@ -49,6 +49,20 @@ Research Lab; contributor Korg (AI assistant).
   no npm packages) checks layout, shortcuts, chip click and drag-and-drop, drag-out, Apply fix, live
   questions, the diff, card reordering and zero console errors against either server. New CI job.
 
+### Demo
+- **Zero-install browser demo** in `docs/` for GitHub Pages (also opens from file://): the real
+  workbench files plus `docs/engine.js`, a JavaScript port of the analyzer, policy and library that
+  reads the same lexicon, chips and starters. The library is kept in the browser's localStorage.
+  The tests hold it identical to Python and Rust on 1,610 inputs; the headless-Chrome smoke test
+  runs 27 checks on it, served like Pages and from file://.
+- `app.js` calls `window.PromptAmplifierLocalApi` instead of `fetch` when the demo engine is present;
+  nothing else in the workbench changed.
+- **CLI tour**: `demo/run_demo.py` / `demo/demo.sh` (pass-through, amplify with questions and answers,
+  broad and topic-only asks, a contradiction, all four formats, Python vs Rust parity and speed,
+  how to start the workbench).
+- UI smoke test: new check that a clear question passes through with no coaching shown (24 checks
+  per server).
+
 ### Benchmarks
 - New held-out suite `benchmarks/heldout_suite.json` (20 cases, written before these changes, never
   tuned against, SHA-256 recorded). `run_bench.py` reports it separately from the 52-case baseline.
@@ -58,7 +72,7 @@ Research Lab; contributor Korg (AI assistant).
   (about 41.5 → 50 µs per analysis on the same machine); Rust about 10.3 → 10.9 µs.
 
 ### Tests
-- Python 85 → 95, Rust 24 → 27; parity corpus 1,552 → 1,590 prompts (adds the held-out and edge cases).
+- Python 85 → 99 (4 of them for the demos), Rust 24 → 27; parity corpus 1,552 → 1,590 prompts (adds the held-out and edge cases).
 
 ## 1.0.0 (2026-12-12)
 

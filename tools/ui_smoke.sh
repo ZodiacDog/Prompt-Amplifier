@@ -3,13 +3,32 @@
 # Prompt Amplifier UI smoke test: start one engine's server on a throwaway library, add three
 # prompts, then drive the workbench in headless Chrome with tools/ui_smoke.mjs.
 #
-#   tools/ui_smoke.sh python|rust [screenshot.png]
+#   tools/ui_smoke.sh python|rust|static|static-file [screenshot.png]
+# "static" serves docs/ (the zero-install demo) under /Prompt-Amplifier/ the way GitHub Pages does;
+# "static-file" opens docs/index.html straight from disk (file://). Neither starts an engine server.
 # Needs Node 22+, Chrome/Chromium (CHROME=/path), curl and python3. The Rust engine is taken from
 # $PROMPT_AMP_RS or rust/target/release/prompt-amp-rs.
 set -u
 cd "$(dirname "$0")/.."
 ENGINE="python"; [ $# -ge 1 ] && ENGINE="$1"
 SHOT=""; [ $# -ge 2 ] && SHOT="$2"
+if [ "$ENGINE" = static-file ]; then
+  exec node tools/ui_smoke.mjs --static --page "file://$PWD/docs/index.html"
+fi
+if [ "$ENGINE" = static ]; then
+  TMP="$(mktemp -d)"
+  ln -s "$PWD/docs" "$TMP/Prompt-Amplifier"
+  python3 -m http.server 18793 --bind 127.0.0.1 --directory "$TMP" >"$TMP/server.log" 2>&1 &
+  SP=$!
+  trap 'kill $SP 2>/dev/null; wait $SP 2>/dev/null; rm -rf "$TMP"' EXIT
+  for _ in $(seq 100); do curl -s -o /dev/null "http://127.0.0.1:18793/Prompt-Amplifier/" && break; sleep 0.1; done
+  if [ -n "$SHOT" ]; then
+    node tools/ui_smoke.mjs --static --page "http://127.0.0.1:18793/Prompt-Amplifier/" --screenshot "$SHOT"
+  else
+    node tools/ui_smoke.mjs --static --page "http://127.0.0.1:18793/Prompt-Amplifier/"
+  fi
+  exit $?
+fi
 RUST_BIN="rust/target/release/prompt-amp-rs"; [ -n "$(printenv PROMPT_AMP_RS)" ] && RUST_BIN="$(printenv PROMPT_AMP_RS)"
 PORT=18791; [ "$ENGINE" = rust ] && PORT=18792
 TMP="$(mktemp -d)"

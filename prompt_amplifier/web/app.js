@@ -1,5 +1,6 @@
 // Prompt Amplifier workbench · Apache-2.0 · ML Innovations Research Lab · contributor: Korg (AI assistant)
-// Zero dependencies, zero build step. Talks only to the local server that served this page.
+// Zero dependencies, zero build step. Talks only to the local server that served this page, or, in the
+// zero-install demo (docs/), to the in-browser engine in docs/engine.js, which answers the same /api/* calls.
 "use strict";
 
 const $ = (sel) => document.querySelector(sel);
@@ -19,7 +20,7 @@ async function api(path, opts = {}) {
     init.headers["Content-Type"] = "application/json";
     init.body = JSON.stringify(opts.body);
   }
-  const res = await fetch(path, init);
+  const res = await (window.PromptAmplifierLocalApi || fetch)(path, init);
   const text = await res.text();
   let data = text;
   if (!opts.raw) { try { data = JSON.parse(text); } catch (_) { /* keep text */ } }
