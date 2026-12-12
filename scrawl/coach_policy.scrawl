@@ -1,8 +1,8 @@
 # ═══════════════════════════════════════════════════════════════
-# Prompt Amplifier 1.0 · coach_policy.scrawl - clarifying-question budget and zero-nag rule · SCRAWL (ROSETTA v1.4.0)
+# Prompt Amplifier 1.1 · coach_policy.scrawl - clarifying-question budget and zero-nag rule · SCRAWL (ROSETTA v1.4.0)
 #
 # Inputs: R1 = action (1 pass_through, 2 light_polish, 3 amplify)
-#         R2 = number of gaps found (0-7)
+#         R2 = number of gaps found (0-8)
 #         R3 = 1 when a high-severity gap is present
 # Rules: pass-through (or any unknown action) asks nothing and hides
 # the gap cards. Light polish asks 1 question (2 with a high-severity

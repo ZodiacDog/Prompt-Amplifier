@@ -9,7 +9,7 @@ const EXAMPLE = "Write a blog post about remote work. Make it better than the us
 
 const state = {
   id: null, format: "plain", answers: {}, vars: {}, folder: "", sort: "custom", q: "", favs: false,
-  prompts: [], analysis: null, chips: [], questionCodes: "", seq: 0,
+  prompts: [], analysis: null, analysisKey: "", chips: [], questionCodes: "", seq: 0,
 };
 
 // ── helpers ────────────────────────────────────────────────────────────
@@ -185,7 +185,7 @@ function renderLibrary() {
     const fav = el("button", { class: "icon" + (p.favorite ? " fav-on" : ""), type: "button", title: "Favorite",
       text: p.favorite ? "★" : "☆", onclick: (ev) => { ev.stopPropagation(); toggleFavorite(p); } });
     const dup = el("button", { class: "icon", type: "button", title: "Duplicate", text: "⧉",
-      onclick: async (ev) => { ev.stopPropagation(); await api("/api/library/" + encodeURIComponent(p.id) + "/duplicate", { method: "POST", body: {} }); loadLibrary(); toast("Duplicated"); } });
+      onclick: (ev) => { ev.stopPropagation(); duplicatePrompt(p); } });
     const del = el("button", { class: "icon", type: "button", title: "Delete", text: "✕",
       onclick: (ev) => { ev.stopPropagation(); removePrompt(p); } });
     const meta = el("div", { class: "card-meta" }, el("span", { class: "tag", text: p.folder }),
@@ -200,6 +200,22 @@ function renderLibrary() {
     wireCardDrag(card);
     return card;
   }));
+  // Keep the prompt that is open in the editor in view inside the list (the list scrolls, the page does not).
+  const active = list.querySelector(".card.active");
+  if (active) {
+    const top = active.offsetTop - list.offsetTop;
+    if (top < list.scrollTop || top + active.offsetHeight > list.scrollTop + list.clientHeight) {
+      list.scrollTop = Math.max(0, top - 8);
+    }
+  }
+}
+
+async function duplicatePrompt(p) {
+  try {
+    await api("/api/library/" + encodeURIComponent(p.id) + "/duplicate", { method: "POST", body: {} });
+    await loadLibrary();
+    toast("Duplicated");
+  } catch (e) { toast("Duplicate failed: " + e.message, true); }
 }
 
 async function toggleFavorite(p) {
@@ -293,16 +309,26 @@ async function loadChips() {
 }
 
 // ── analysis / coach ───────────────────────────────────────────────────
+function currentKey() {
+  return JSON.stringify([rendered(), state.format, state.answers]);
+}
+
 async function analyzeNow() {
   const seq = ++state.seq;
   const prompt = rendered();
+  const key = currentKey();
   if (!prompt.trim()) { renderEmpty(); return; }
   try {
     const a = await api("/api/analyze", { method: "POST", body: { prompt, format: state.format, answers: state.answers } });
-    if (seq === state.seq) { state.analysis = a; renderAnalysis(a); }
+    if (seq === state.seq) { state.analysis = a; state.analysisKey = key; renderAnalysis(a); }
   } catch (e) { toast("Analyzer error: " + e.message, true); }
 }
 const analyzeSoon = debounce(analyzeNow, 220);
+
+// Copy and drag must never hand out an analysis of an older draft (typing is debounced).
+async function ensureFresh() {
+  if (rendered().trim() && state.analysisKey !== currentKey()) await analyzeNow();
+}
 
 const ACTION_TEXT = { pass_through: "Pass-Through", light_polish: "Light Polish", amplify: "Amplify" };
 
@@ -316,10 +342,14 @@ function renderEmpty() {
   badge.textContent = "Waiting for a draft";
   $("#summary").textContent = "Start typing. Clear prompts pass straight through; only real gaps get flagged.";
   $("#gaps").replaceChildren();
+  $("#gaps-wrap").hidden = true;
+  $("#clear-note").hidden = true;
   $("#questions").hidden = true;
   state.questionCodes = "";
+  state.analysisKey = "";
   $("#output-text").textContent = "";
   $("#diff").replaceChildren();
+  $("#output").classList.add("is-empty");
 }
 
 function renderAnalysis(a) {
@@ -336,8 +366,11 @@ function renderAnalysis(a) {
     ? "Clear and specific. Sending it as-is." + (a.suppressed_gaps.length ? " (" + a.suppressed_gaps.length + " minor note hidden.)" : "")
     : n + " gap" + (n === 1 ? "" : "s") + " worth fixing · task: " + a.task;
 
+  $("#clear-note").hidden = a.action !== "pass_through";
+  $("#gaps-wrap").hidden = n === 0;
+  $("#gaps-head").textContent = "What to fix (" + n + ")";
   if (a.action === "pass_through") {
-    $("#gaps").replaceChildren(el("div", { class: "clear-note", text: "✓ Nothing to fix. This prompt says what it wants; the coach stays quiet." }));
+    $("#gaps").replaceChildren();
   } else {
     $("#gaps").replaceChildren(...a.gaps.map((g) => el("div", { class: "gap " + g.severity },
       el("div", { class: "gap-head" },
@@ -364,6 +397,7 @@ function renderAnalysis(a) {
   }
 
   $("#output-text").textContent = a.amplified;
+  $("#output").classList.toggle("is-empty", !a.amplified);
   $("#diff").replaceChildren(...a.diff.map((d) => el("div", {
     class: d.op === "+" ? "add" : d.op === "-" ? "del" : "same", text: (d.op === " " ? "  " : d.op + " ") + d.text })));
   showDiff($("#diff-toggle").checked);
@@ -379,6 +413,7 @@ function outputText() {
 }
 
 async function copyOutput() {
+  await ensureFresh();
   const text = outputText();
   if (!text.trim()) { toast("Nothing to copy yet"); return; }
   let ok = false;
@@ -432,20 +467,30 @@ function wire() {
   });
   $("#export-json").addEventListener("click", () => exportLibrary("json"));
   $("#export-md").addEventListener("click", () => exportLibrary("markdown"));
+  $("#import-btn").addEventListener("click", () => $("#import-file").click());
   $("#import-file").addEventListener("change", (ev) => { if (ev.target.files[0]) importLibrary(ev.target.files[0]); ev.target.value = ""; });
 
   $("#diff-toggle").addEventListener("change", (ev) => showDiff(ev.target.checked));
   $("#copy").addEventListener("click", copyOutput);
   const out = $("#output");
-  out.addEventListener("dragstart", (ev) => {
-    ev.dataTransfer.effectAllowed = "copy";
-    ev.dataTransfer.setData("text/plain", outputText());
-    out.classList.add("dragging");
-  });
-  out.addEventListener("dragend", () => out.classList.remove("dragging"));
+  for (const src of [out, $("#drag-handle")]) {
+    // Pressing on a drag source flushes any pending analysis so the drag carries the latest text.
+    src.addEventListener("pointerdown", () => { ensureFresh(); });
+    src.addEventListener("dragstart", (ev) => {
+      const text = outputText();
+      if (!text.trim()) { ev.preventDefault(); toast("Nothing to drag yet"); return; }
+      ev.dataTransfer.effectAllowed = "copy";
+      ev.dataTransfer.setData("text/plain", text);
+      out.classList.add("dragging");
+    });
+    src.addEventListener("dragend", () => out.classList.remove("dragging"));
+  }
 
   document.addEventListener("keydown", (ev) => {
-    if ((ev.ctrlKey || ev.metaKey) && ev.key.toLowerCase() === "s") { ev.preventDefault(); save(false); }
+    if (!(ev.ctrlKey || ev.metaKey) || ev.altKey) return;
+    const key = ev.key.toLowerCase();
+    if (key === "s" && !ev.shiftKey) { ev.preventDefault(); save(false); }
+    else if (key === "c" && ev.shiftKey) { ev.preventDefault(); copyOutput(); }
   });
 }
 

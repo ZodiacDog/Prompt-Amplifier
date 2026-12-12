@@ -96,8 +96,36 @@ jobs:
           rosetta --version
           python scrawl/check_scrawl.py --rust bin/prompt-amp-rs
 
+  ui:
+    # The web workbench in headless Chrome against both servers: layout (Copy, Drag and
+    # Export/Import reachable without scrolling), shortcuts, chips, drag-and-drop, live coaching,
+    # and zero JS console errors.
+    name: Web workbench (headless Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: rust
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - uses: actions/download-artifact@v4
+        with:
+          name: prompt-amp-rs
+          path: bin
+      - name: UI smoke test (Python and Rust servers)
+        env:
+          CHROME: google-chrome
+        run: |
+          chmod +x bin/prompt-amp-rs tools/ui_smoke.sh
+          tools/ui_smoke.sh python
+          PROMPT_AMP_RS="$PWD/bin/prompt-amp-rs" tools/ui_smoke.sh rust
+
   parity:
-    # Everything together, nothing allowed to skip: Python vs Rust on a 1,500+ prompt corpus,
+    # Everything together, nothing allowed to skip: Python vs Rust on a 1,500+ prompt corpus (plus edge cases),
     # both HTTP servers, shared library file, SCRAWL VM tables, and the measured benchmark.
     name: Cross-language parity + benchmark
     runs-on: ubuntu-latest
@@ -122,7 +150,7 @@ jobs:
           chmod +x bin/prompt-amp-rs
           export PROMPT_AMP_RS="$PWD/bin/prompt-amp-rs"
           python -m unittest discover -s tests -t . -v
-      - name: Benchmark (eval accuracy, Python vs Rust)
+      - name: Benchmark (52-case baseline + held-out accuracy, Python vs Rust)
         run: python benchmarks/run_bench.py --rust bin/prompt-amp-rs --out bench-ci.json
       - uses: actions/upload-artifact@v4
         with:

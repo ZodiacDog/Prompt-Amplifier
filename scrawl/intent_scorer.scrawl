@@ -1,11 +1,11 @@
 # ═══════════════════════════════════════════════════════════════
-# Prompt Amplifier 1.0 · intent_scorer.scrawl - clarity score and action gate · SCRAWL (ROSETTA v1.4.0)
+# Prompt Amplifier 1.1 · intent_scorer.scrawl - clarity score and action gate · SCRAWL (ROSETTA v1.4.0)
 #
-# Inputs R1..R7 = 1 when a gap is present, in priority order:
+# Inputs R1..R8 = 1 when a gap is present, in priority order:
 #   R1 MISSING_GOAL (35)        R2 CONFLICTING_INSTRUCTIONS (25)
 #   R3 VAGUE_VERBS_OR_QUANTIFIERS (15)   R4 MISSING_VERIFICATION (10)
 #   R5 MISSING_OUTPUT_FORMAT (10)        R6 MISSING_CONSTRAINTS (10)
-#   R7 MISSING_AUDIENCE_OR_CONTEXT (10)
+#   R7 MISSING_AUDIENCE_OR_CONTEXT (10)  R8 BROAD_REQUEST (15, new in 1.1)
 # Score R10 starts at 100; each present gap subtracts its weight,
 # floored at 0 (SCRAWL has no subtract opcode, so 'loop' counts the
 # weight down one step at a time and the score with it).
@@ -27,7 +27,7 @@
 # https://github.com/ZodiacDog/Prompt-Amplifier
 # ═══════════════════════════════════════════════════════════════
 
-# @policy inputs=R1,R2,R3,R4,R5,R6,R7 output=R10,R11
+# @policy inputs=R1,R2,R3,R4,R5,R6,R7,R8 output=R10,R11
 
 # @inputs-begin
 R9 = state.compare_and_swap(R3, expected=0, new=1)
@@ -119,6 +119,18 @@ loop R10: goto g7_next
 g7_next:
 loop R27: goto g7_step
 g7_done:
+
+# gap 8: BROAD_REQUEST, weight 15
+if R8: goto g8 else: goto g8_done
+g8:
+R9 = state.compare_and_swap(R28, expected=0, new=15)
+g8_step:
+if R10: goto g8_dec else: goto g8_done
+g8_dec:
+loop R10: goto g8_next
+g8_next:
+loop R28: goto g8_step
+g8_done:
 
 # action gate: count a copy of the score down 90 times (then 70 times)
 state.store(addr=30, R10)

@@ -1,5 +1,5 @@
 # ═══════════════════════════════════════════════════════════════
-# Prompt Amplifier 1.0 · format_selector.scrawl - output format and amplification mode · SCRAWL (ROSETTA v1.4.0)
+# Prompt Amplifier 1.1 · format_selector.scrawl - output format and amplification mode · SCRAWL (ROSETTA v1.4.0)
 #
 # Inputs: R1 = requested format (1 plain, 2 markdown, 3 xml, 4 scrawl;
 #              anything else falls back to plain)

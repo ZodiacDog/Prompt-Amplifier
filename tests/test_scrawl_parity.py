@@ -43,7 +43,7 @@ class ScrawlTests(unittest.TestCase):
                 if rust:
                     self.assertEqual(t["rust_agree"], t["cases"])
             total += t["cases"]
-        self.assertEqual(total, 371)
+        self.assertEqual(total, 256 + 256 + 90 + 35)
 
     def test_input_rendering(self):
         src = "a\n# @inputs-begin\nold\n# @inputs-end\nb"

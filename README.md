@@ -4,24 +4,26 @@
 
 Prompt Amplifier is a free, offline pre-write workbench for anyone who works with AI: Grok, Claude,
 ChatGPT, Gemini, or a model running on your own machine. You draft your prompt calmly, it points out
-the few things that would actually change the answer (a missing goal, no audience, two instructions
-that contradict each other), and you copy or drag the finished prompt into whatever AI you use.
+the few things that would actually change the answer (a missing goal, a request too broad to answer
+well, two instructions that contradict each other), and you copy or drag the finished prompt into
+whatever AI you use.
 
 - **Stays quiet when your prompt is already clear.** Clear prompts pass straight through, unchanged.
-- **Flags real gaps, not style.** Seven concrete gap types, each with a one-line "why it matters"
+- **Flags real gaps, not style.** Eight concrete gap types, each with a one-line "why it matters"
   and a one-click fix.
 - **Never invents requirements.** Anything only you can decide is left as a `[bracketed]` blank,
   or filled in from your answer to a quick question.
 - **No bloat.** No "act as a world-class expert" filler. In plain mode a changed prompt grows by
-  about 28 words on average (measured below).
+  about 25 words on average (measured below).
 - **Your prompts, saved and sorted.** A local library with folders, tags, favorites, use counts,
   drag-to-reorder, `{{fill-in}}` templates, search, and lossless JSON and Markdown export.
 - **Private by default.** Runs on your computer with no accounts and no internet. An AI rewrite
   through your own endpoint is optional and off unless you turn it on.
 
-![The Prompt Amplifier workbench: library on the left, draft and building blocks in the middle, clarity score and coaching on the right](docs/workbench-preview.png)
+![The Prompt Amplifier workbench: library on the left, draft and building blocks in the middle, clarity score, amplified prompt with Copy and Drag out, and coaching on the right](docs/workbench-preview.png)
 
-*The workbench, served by the Python engine (`docs/workbench-preview.png`, captured from a real run).*
+*The workbench at 1600×1000, served by the Python engine and captured by the headless-Chrome smoke
+test (`docs/workbench-preview.png`).*
 
 Built three ways, all checked against each other: **Python** (standard library only), **Rust** (no
 external crates), and **SCRAWL** (the scoring and coaching policy as SCRAWL v1.4 programs, run on
@@ -48,21 +50,25 @@ cd rust && cargo build --release
 From the terminal:
 
 ```text
-$ prompt-amp analyze "Write a blog post about remote work productivity tips"
-Clarity 70/100 · LIGHT POLISH · task: writing
-  [low] MISSING_OUTPUT_FORMAT: Naming the shape and length up front saves a rewrite round-trip.
-         fix: Output: [format and length, e.g. 5 bullet points, a table, or about 300 words]
-  [low] MISSING_CONSTRAINTS: Limits and things to avoid keep the model from wandering into answers you'll throw away.
-         fix: Constraints: [limits and things to avoid, e.g. no jargon, standard library only, under $500]
+$ prompt-amp analyze "Explain quantum computing"
+Clarity 75/100 · LIGHT POLISH · task: explain
   [low] MISSING_AUDIENCE_OR_CONTEXT: The same content written for an expert and for a beginner looks completely different.
          fix: Audience/context: [who it is for and what they already know]
+  [medium] BROAD_REQUEST: "quantum computing" could fill a book; with no focus the model picks one for you, usually a generic overview.
+         fix: Focus: [which part of quantum computing, how deep, and what it is for]
 Questions:
-  1. What format and length should the answer be in?
+  1. Who is this for, and what do they already know?
 
 Amplified (plain):
-Write a blog post about remote work productivity tips
+Explain quantum computing
 
-Output: [format and length, e.g. 5 bullet points, a table, or about 300 words]
+Audience/context: [who it is for and what they already know]
+
+$ prompt-amp analyze "Write a short story, at least 5000 words, about a lighthouse keeper."
+Clarity 65/100 · AMPLIFY · task: writing
+  [high] CONFLICTING_INSTRUCTIONS: Contradictory instructions force the model to silently pick one, and it may pick the wrong one.
+         fix: Resolve: [pick "short" or "5000 words"]
+  ...
 
 $ prompt-amp analyze "What is the capital of France?"
 Clarity 100/100 · PASS THROUGH · task: question
@@ -75,26 +81,34 @@ What is the capital of France?
 
 | Pane | What it does |
 |------|--------------|
-| **Prompt Library** (left) | Search; sort by Custom Order, Recent, Most Used, A–Z or Folder; folder pills; favorites; drag-and-drop reordering; duplicate and delete; New Prompt; JSON and Markdown export and import. |
+| **Prompt Library** (left) | Search; sort by Custom Order, Recent, Most Used, A–Z or Folder; folder pills; favorites; drag-and-drop reordering; duplicate and delete. The list scrolls on its own, so **Export JSON / Export Markdown / Import** stay pinned at the bottom of the pane. |
 | **Pre-Write Workbench** (center) | Title, folder and tags; a calm draft box (Enter never sends anything) with live word, character and estimated-token counts; building-block chips you can click to add or drag into the draft; automatic inputs for `{{variables}}`; Plain, Markdown, XML or SCRAWL output; Save, Save Copy, Clear; your unsaved draft survives a page reload. |
-| **Amplifier & Fluency Coach** (right) | Live clarity gauge and a Pass-Through / Light Polish / Amplify badge; gap cards with a short "why" and an **Apply fix** button; up to three quick questions whose answers update the prompt as you type; a Before/After diff; **Copy prompt** with confirmation; and a **draggable output card** you can drop straight into any AI chat box. |
+| **Amplifier & Fluency Coach** (right) | Clarity gauge and a Pass-Through / Light Polish / Amplify badge, then the **amplified prompt right under the score**, with a pinned bar holding **Copy prompt** and **⠿ Drag out** (the card itself can be dragged too) that stays on screen while the pane scrolls. Below it: up to three quick questions whose answers update the prompt as you type, a Before/After diff, and "What to fix" gap cards with an **Apply fix** button. |
+
+Keyboard: **Ctrl/⌘ + S** saves, **Ctrl/⌘ + Shift + C** copies the amplified prompt. Copy waits
+for an analysis of the current draft, so text typed a moment ago is never left out; pressing on a
+drag source starts the same refresh. Some browsers keep Ctrl+Shift+C for their developer tools; the
+Copy button always works.
 
 ## What it checks
 
 | Code | Severity | Weight | Flagged when |
 |------|----------|-------:|--------------|
-| `MISSING_GOAL` | high | 35 | No request or question, or nothing specific to act on ("Make it better", "Write a blog post") |
-| `CONFLICTING_INSTRUCTIONS` | high | 25 | Both sides of a contradiction: brief vs exhaustive, "no code" vs "write a script", formal vs casual |
+| `MISSING_GOAL` | high | 35 | No request or question, nothing specific to act on ("Make it better", "Write a blog post"), or a topic-only ask with no result named ("Tell me about AI", "Help me with marketing") |
+| `CONFLICTING_INSTRUCTIONS` | high | 25 | Both sides of a contradiction: brief vs exhaustive or "in detail", brevity vs a long length ("short story, at least 5000 words", "brief summary, 10 pages", "one-sentence … in 2000 words"), no code vs code ("without writing any code … implement"; "no code comments" is *not* a no-code request), formal vs casual |
 | `VAGUE_VERBS_OR_QUANTIFIERS` | medium | 15 | "better", "improve", "optimize", "stuff"… with no measurable target anywhere in the prompt |
 | `MISSING_VERIFICATION` | medium | 10 | A code or analysis task with no tests, checks, criteria or sources |
 | `MISSING_OUTPUT_FORMAT` | low | 10 | A longer task with no format, structure or length |
-| `MISSING_CONSTRAINTS` | low | 10 | A longer task with no limits, numbers or things to avoid |
+| `MISSING_CONSTRAINTS` | low | 10 | A longer task with no limits, numbers, tone or length words, or things to avoid |
 | `MISSING_AUDIENCE_OR_CONTEXT` | low | 10 | Writing, explaining or planning with no audience or context |
+| `BROAD_REQUEST` (new in 1.1) | medium | 15 | A short open-ended request with nothing that narrows it ("Explain quantum computing", "Give me a workout plan"): no number, format, limit, audience, or reference to text you supplied |
 
 **Clarity score** = 100 − the weights of the gaps found (never below 0).
 **Action:** 90+ → `pass_through` (nothing shown, nothing asked), 70–89 → `light_polish`
 (1 question, 2 if a high-severity gap is present), below 70 → `amplify` (up to 3 questions).
-Direct questions ("Why is the sky blue?") are not held to the task rules.
+Direct questions ("Why is the sky blue?") are not held to the task rules, and transformations
+(translate, convert, proofread) take their format and length from the input, so short factual asks
+like "Convert 72F to Celsius" pass straight through.
 
 The word lists live in one file, [`prompt_amplifier/data/lexicon.json`](prompt_amplifier/data/lexicon.json),
 which both engines read, so a change there changes Python and Rust together.
@@ -102,10 +116,10 @@ which both engines read, so a change there changes Python and Rust together.
 ### Output formats
 
 `plain` (default) keeps your words and adds only the missing lines. `markdown` gives
-`## Goal` plus one section per gap (Context, Constraints, Output, Verification…). `xml` gives
+`## Goal` plus one section per gap (Context, Focus, Constraints, Output, Verification…). `xml` gives
 `<prompt><goal>…</goal>…</prompt>`. `scrawl` gives a SCRAWL intent frame: the prompt and its
 sections as `#` comment lines plus a short program that `rosetta` compiles and runs to yield
-`[score, action, gap count]` (the test suite runs every such frame on the real VM).
+`[score, action, gap count]` (the test suite runs such frames on the real VM).
 
 ## CLI
 
@@ -153,61 +167,85 @@ Content-Security-Policy. Details in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)
 
 ## Verified results
 
-Everything below was measured on this build (Saturday, Dec 12, 2026; Intel Xeon, 8 vCPU;
-Python 3.13.5; rustc 1.85.1). Raw numbers: [`benchmarks/results.json`](benchmarks/results.json).
+Measured on this build on Saturday, Dec 12, 2026 (Intel Xeon, 8 vCPU; Python 3.13.5; rustc 1.85.1).
+Raw numbers: [`benchmarks/results.json`](benchmarks/results.json).
 
 **Tests**
 
 | Suite | Count | Result |
 |-------|------:|--------|
-| Python (`python -m unittest discover -s tests -t .`) | 85 | all pass, 0 skipped |
-| Rust (`cargo test`) | 24 | all pass |
+| Python (`python -m unittest discover -s tests -t .`) | 95 | all pass, 0 skipped |
+| Rust (`cargo test`) | 27 | all pass |
 | `cargo clippy --all-targets -- -D warnings` | – | 0 warnings |
-| SCRAWL VM tables (`scrawl/check_scrawl.py --rust`) | 371 input combinations × 4 programs | SCRAWL VM = Python = Rust on all 371 |
-| Python vs Rust analyzer | 1,552 corpus prompts (all formats, with answers) + 208 eval cases | identical JSON on every one |
+| SCRAWL VM tables (`scrawl/check_scrawl.py --rust`) | 637 input combinations across 4 programs | SCRAWL VM = Python = Rust on all 637 |
+| Python vs Rust analyzer | 1,590 corpus prompts (all formats, with answers) + 288 suite × format outputs | identical JSON on every one |
+| Web workbench in headless Chrome (`tools/ui_smoke.sh python|rust`) | 23 checks per server | all pass on both servers, 0 JS console errors |
 
-The 85 Python tests include the HTTP API contract run against **both** servers, CLI tests run against
+The 95 Python tests include the HTTP API contract run against **both** servers, CLI tests run against
 **both** CLIs, the shared library file written by one engine and read by the other, the AI hook
-against a local mock endpoint, and SCRAWL-format output compiled and run on `rosetta`.
+against a local mock endpoint, and SCRAWL-format output compiled and run on `rosetta`. The UI
+check drives real Chrome: Copy, Drag out and Export/Import visible without scrolling at 1600×1000,
+Copy pinned while the coach pane scrolls, Ctrl/⌘+S and Ctrl/⌘+Shift+C, chip click and chip
+drag-and-drop into the draft, drag-out carrying the current amplified prompt, Apply fix, live
+question answers, the Before/After diff, and library card drag-to-reorder.
 
-**Accuracy on the eval suite** ([`benchmarks/eval_suite.json`](benchmarks/eval_suite.json): 52
-hand-labeled prompts: 20 clear, 20 underspecified, 12 contradictory)
+**Accuracy.** Two labeled suites, reported separately:
 
-| Metric | Result |
-|--------|--------|
-| Pass-through vs intervene (the zero-nag decision) | **44 / 52 (84.6%)** |
-| Exact action (pass_through / light_polish / amplify) | 35 / 52 (67.3%) |
-| Clear prompts left alone | 18 / 20 (2 false nags) |
-| Underspecified or contradictory prompts that got help | 26 / 32 (6 missed) |
-| Gap codes: precision / recall / F1 | 0.623 / 0.828 / 0.711 |
-| Plain mode: words added to changed prompts | mean +27.9, max +60 |
+- [`benchmarks/eval_suite.json`](benchmarks/eval_suite.json): 52 hand-labeled prompts (20 clear,
+  20 underspecified, 12 contradictory). The rules were developed against these, so this is a
+  **regression baseline**, not an independent benchmark.
+- [`benchmarks/heldout_suite.json`](benchmarks/heldout_suite.json): 20 fresh edge cases (9 clear,
+  7 underspecified, 4 contradictory) written and labeled **before** the 1.1 changes and never tuned
+  against. Its SHA-256 (`517e5f77…`) is recorded in `results.json`.
 
-Honest notes: the labels are ours, written from human judgment before measuring. The analyzer was
-developed alongside these prompts, so read this as a regression baseline, not an independent
-benchmark. After the first run, one ambiguity fix was made (the word "class" no longer marks a
-prompt as a coding task, so "for my history class" is not treated as code); action accuracy was
-35/52 before and after, gap F1 went from 0.706 to 0.711. The misses are listed in
-`results.json` under `disagreements`: mostly broad asks with a specific-looking noun
-("Tell me about AI"), contradictions phrased outside the word lists ("short story, at least 5000
-words"), and contradictory prompts we labeled light_polish that also lack a format and so score
-as amplify. Whether amplified prompts get better answers from a given model is not measured here.
+| Metric | 52-case baseline, 1.0 → **1.1** | 20 held-out, 1.0 → **1.1** |
+|--------|-------------------------------|----------------------------|
+| Pass-through vs intervene (the zero-nag decision) | 44 (84.6%) → **51 (98.1%)** | 12 (60%) → **17 (85%)** |
+| Exact action (pass_through / light_polish / amplify) | 35 (67.3%) → **40 (76.9%)** | 10 (50%) → **13 (65%)** |
+| Clear prompts nagged | 2 of 20 → **0 of 20** | 2 of 9 → **2 of 9** |
+| Prompts that needed help but passed through | 6 of 32 → **1 of 32** | 6 of 11 → **1 of 11** |
+| Gap codes: precision / recall / F1 | 0.623 / 0.828 / 0.711 → **0.733 / 0.948 / 0.827** | 0.292 / 0.368 / 0.326 → **0.481 / 0.684 / 0.565** |
+| Exact gap sets | 29 → **33** of 52 | 5 → **8** of 20 |
+| Plain mode, words added to changed prompts | mean +27.9 → **+25.3**, max +60 | mean +18.4, max +40 (1.1) |
 
-**Speed** (same suite, 200 iterations, each engine's own `bench` command)
+The 1.0 numbers come from re-running the 1.0.0 commit (`a291b96`) on the same machine. 1.0
+could not report `BROAD_REQUEST`, which is 2 of the 19 expected held-out gaps.
+
+Honest notes:
+- **Contradictory prompts, exact action got worse on the baseline (4/12 → 2/12)** even though the
+  contradiction itself is now found in all 11 that have one (was 8, plus a false alarm on "no code
+  comments", which is gone). A contradiction (−25) plus
+  any second gap (−10) scores 65, which is Amplify, while those labels say Light Polish. We did not
+  change weights to fit the labels. On the held-out set 0 of 4 contradictory prompts get the exact
+  labeled action, and 2 of the 4 contradictions are missed entirely.
+- **Held-out misses** (all listed in `results.json` under `disagreements`): contradictions
+  outside the word lists ("Reply in English only, but write the whole thing in Spanish"; "Don't use
+  any code, but show me the exact Python" — "Python" alone is not read as a code request); "Write a
+  speech" is flagged as too broad instead of missing its goal; "good" in "good morning" counts as
+  vague wording; and two clear prompts still get a light-polish nag.
+- The labels are ours, and the person who wrote the held-out set also wrote the fixes and knew
+  which weaknesses were being targeted. Read the held-out numbers as a cleaner check than the
+  baseline, not as an independent benchmark. Whether amplified prompts get better answers from a
+  given model is not measured here.
+
+**Speed** (52-case suite, 200 iterations, each engine's own `bench` command)
 
 | Engine | Analyses / second | Per analysis |
 |--------|------------------:|-------------:|
-| Python | 23,700 | 42.2 µs |
-| Rust | 98,893 | 10.1 µs |
+| Python | 19,866 | 50.3 µs |
+| Rust | 92,091 | 10.9 µs |
 
-Rust is 4.2× faster here; both are far below what a person can notice while typing.
+Rust is 4.6× faster here. The 1.1 rules cost some speed: re-running 1.0.0 on the same machine gave
+about 41.5 µs (Python) and 10.3 µs (Rust). Both are far below what a person can notice while typing.
 
 Reproduce everything:
 
 ```bash
-python -m unittest discover -s tests -t .                      # needs rust/target/release/prompt-amp-rs and rosetta for the parity tests
 (cd rust && cargo test && cargo clippy --all-targets -- -D warnings && cargo build --release)
+python -m unittest discover -s tests -t .                      # parity tests use rust/target/release/prompt-amp-rs and rosetta
 python scrawl/check_scrawl.py --rust rust/target/release/prompt-amp-rs
 python benchmarks/run_bench.py --rust rust/target/release/prompt-amp-rs
+tools/ui_smoke.sh python && tools/ui_smoke.sh rust             # Node 22+ and Chrome/Chromium
 ```
 
 `rosetta` 1.4.0: `cargo install --git https://github.com/ZodiacDog/SCRAWL-v1.1 --tag v1.4.0 --bin rosetta`.
@@ -228,7 +266,8 @@ rust/                 Rust engine (no external crates): prompt-amp-rs
   src/                main.rs, analyzer.rs, policy.rs, library.rs, server.rs, json.rs, ai.rs
 scrawl/               SCRAWL v1.4 programs + check_scrawl.py (rosetta compile, round trip, VM tables)
 tests/                unit, API, CLI, library interop, Python-vs-Rust and SCRAWL parity tests
-benchmarks/           eval_suite.json, run_bench.py, results.json
+tools/                ui_smoke.sh + ui_smoke.mjs: headless-Chrome check of the web workbench
+benchmarks/           eval_suite.json, heldout_suite.json, run_bench.py, results.json
 docs/                 ARCHITECTURE.md, workbench-preview.png
 ```
 

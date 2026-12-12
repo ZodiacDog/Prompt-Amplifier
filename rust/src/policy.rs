@@ -6,8 +6,11 @@
 
 use crate::json::{n, obj, Json};
 
-pub const WEIGHTS: [i64; 7] = [35, 25, 15, 10, 10, 10, 10];
-pub const SEVERITY: [i64; 7] = [3, 3, 2, 2, 1, 1, 1];
+/// Gap ids 1-8 in priority order. Id 8 (BROAD_REQUEST, added in 1.1) is medium severity but last
+/// in priority: it only fires on short prompts.
+pub const GAP_COUNT: usize = 8;
+pub const WEIGHTS: [i64; GAP_COUNT] = [35, 25, 15, 10, 10, 10, 10, 15];
+pub const SEVERITY: [i64; GAP_COUNT] = [3, 3, 2, 2, 1, 1, 1, 2];
 pub const PASS_THROUGH: i64 = 1;
 pub const LIGHT_POLISH: i64 = 2;
 pub const AMPLIFY: i64 = 3;
@@ -51,7 +54,7 @@ pub fn format_name(id: i64) -> &'static str {
 }
 
 /// 100 minus the weight of every present gap, floored at 0.
-pub fn score(flags: &[bool; 7]) -> i64 {
+pub fn score(flags: &[bool; GAP_COUNT]) -> i64 {
     let mut total = 100;
     for (present, weight) in flags.iter().zip(WEIGHTS) {
         if *present {
@@ -72,8 +75,8 @@ pub fn action_for(clarity: i64) -> i64 {
 }
 
 /// Present gap ids in priority order, and the highest severity present (0 when none).
-pub fn classify(flags: &[bool; 7]) -> (Vec<i64>, i64) {
-    let ordered: Vec<i64> = (0..7).filter(|&i| flags[i]).map(|i| i as i64 + 1).collect();
+pub fn classify(flags: &[bool; GAP_COUNT]) -> (Vec<i64>, i64) {
+    let ordered: Vec<i64> = (0..GAP_COUNT).filter(|&i| flags[i]).map(|i| i as i64 + 1).collect();
     let top = ordered.iter().map(|&id| SEVERITY[(id - 1) as usize]).max().unwrap_or(0);
     (ordered, top)
 }
@@ -115,12 +118,12 @@ fn row(inputs: Vec<i64>, yields: Vec<i64>) -> Json {
     ])
 }
 
-fn flags_of(mask: u32) -> ([bool; 7], Vec<i64>) {
-    // Bit 6 is R1 so rows come out in the same order as Python's itertools.product.
-    let mut flags = [false; 7];
+fn flags_of(mask: u32) -> ([bool; GAP_COUNT], Vec<i64>) {
+    // The highest bit is R1 so rows come out in the same order as Python's itertools.product.
+    let mut flags = [false; GAP_COUNT];
     let mut inputs = Vec::new();
     for (i, slot) in flags.iter_mut().enumerate() {
-        *slot = mask & (1 << (6 - i)) != 0;
+        *slot = mask & (1 << (GAP_COUNT - 1 - i)) != 0;
         inputs.push(i64::from(*slot));
     }
     (flags, inputs)
@@ -130,7 +133,7 @@ fn flags_of(mask: u32) -> ([bool; 7], Vec<i64>) {
 pub fn tables() -> Json {
     let mut scorer = Vec::new();
     let mut classifier = Vec::new();
-    for mask in 0..128u32 {
+    for mask in 0..(1u32 << GAP_COUNT) {
         let (flags, inputs) = flags_of(mask);
         let sc = score(&flags);
         scorer.push(row(inputs.clone(), vec![sc, action_for(sc)]));
@@ -140,7 +143,7 @@ pub fn tables() -> Json {
     }
     let mut coach_rows = Vec::new();
     for a in 0..5 {
-        for g in 0..8 {
+        for g in 0..=GAP_COUNT as i64 {
             for h in 0..2 {
                 let (b, sh) = coach(a, g, h == 1);
                 coach_rows.push(row(vec![a, g, h], vec![b, sh]));
@@ -168,9 +171,10 @@ mod tests {
 
     #[test]
     fn score_floors_at_zero_and_gates_actions() {
-        assert_eq!(score(&[false; 7]), 100);
-        assert_eq!(score(&[true; 7]), 0);
-        assert_eq!(score(&[false, false, true, false, true, false, false]), 75);
+        assert_eq!(score(&[false; GAP_COUNT]), 100);
+        assert_eq!(score(&[true; GAP_COUNT]), 0);
+        assert_eq!(score(&[false, false, true, false, true, false, false, false]), 75);
+        assert_eq!(score(&[false, false, false, false, false, false, true, true]), 75);
         assert_eq!(action_for(90), PASS_THROUGH);
         assert_eq!(action_for(89), LIGHT_POLISH);
         assert_eq!(action_for(70), LIGHT_POLISH);
@@ -179,9 +183,11 @@ mod tests {
 
     #[test]
     fn classify_orders_by_priority() {
-        let flags = [false, true, false, true, false, false, true];
+        let flags = [false, true, false, true, false, false, true, false];
         assert_eq!(classify(&flags), (vec![2, 4, 7], 3));
-        assert_eq!(classify(&[false; 7]), (vec![], 0));
+        let broad = [false, false, false, false, false, false, true, true];
+        assert_eq!(classify(&broad), (vec![7, 8], 2));
+        assert_eq!(classify(&[false; GAP_COUNT]), (vec![], 0));
     }
 
     #[test]
@@ -205,9 +211,9 @@ mod tests {
     fn tables_cover_every_combination() {
         let t = tables();
         let len = |k: &str| t.get(k).and_then(Json::as_arr).map(Vec::len);
-        assert_eq!(len("intent_scorer"), Some(128));
-        assert_eq!(len("gap_classifier"), Some(128));
-        assert_eq!(len("coach_policy"), Some(80));
+        assert_eq!(len("intent_scorer"), Some(256));
+        assert_eq!(len("gap_classifier"), Some(256));
+        assert_eq!(len("coach_policy"), Some(90));
         assert_eq!(len("format_selector"), Some(35));
     }
 }

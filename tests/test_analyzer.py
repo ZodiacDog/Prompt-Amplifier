@@ -45,7 +45,7 @@ class PassThroughTests(unittest.TestCase):
             self.assertTrue(all(d["op"] == " " for d in a["diff"]))
 
     def test_zero_nag_suppresses_minor_gap(self):
-        a = analyze("Explain recursion")
+        a = analyze("Write a haiku about rain")
         self.assertEqual(a["clarity_score"], 90)
         self.assertEqual(a["action"], "pass_through")
         self.assertEqual(a["gaps"], [])
@@ -118,6 +118,70 @@ class GapDetectionTests(unittest.TestCase):
             flags = [g["code"] in {x["code"] for x in a["gaps"]} | set(a["suppressed_gaps"])
                      for g in sorted(analyzer.LEX["gaps"], key=lambda g: g["id"])]
             self.assertEqual(a["clarity_score"], policy.score(flags))
+
+
+class EdgeCaseTests(unittest.TestCase):
+    """The 1.1 rules: topic-only and broad asks, boundary-aware and numeric conflicts."""
+
+    def test_topic_only_asks_miss_the_goal(self):
+        for p in ("Tell me about AI", "Help me with marketing", "Can you help me with my taxes?"):
+            a = analyze(p)
+            self.assertIn("MISSING_GOAL", codes(a), p)
+            self.assertEqual(a["action"], "amplify", p)
+
+    def test_topic_phrase_with_a_real_deliverable_is_fine(self):
+        self.assertNotIn("MISSING_GOAL", codes(analyze("Help me write a cover letter for a nursing job")))
+        self.assertNotIn("MISSING_GOAL", codes(analyze("Tell me about AI in 3 bullet points for a CEO")))
+
+    def test_broad_request(self):
+        a = analyze("Give me a workout plan")
+        self.assertEqual(a["action"], "light_polish")
+        broad = [g for g in a["gaps"] if g["code"] == "BROAD_REQUEST"]
+        self.assertEqual(len(broad), 1)
+        self.assertEqual(broad[0]["evidence"], "workout")
+        self.assertIn("workout", broad[0]["question"])
+        self.assertEqual(analyze("Explain quantum computing")["clarity_score"], 75)
+
+    def test_scoped_or_factual_short_asks_are_not_broad(self):
+        for p in ("What is the capital of France?", "Convert 72F to Celsius", "Summarize this",
+                  "Explain recursion to a beginner", "Write a haiku about rain", "Translate hello into Spanish"):
+            self.assertNotIn("BROAD_REQUEST", codes(analyze(p)) + analyze(p)["suppressed_gaps"], p)
+        self.assertEqual(analyze("Convert 72F to Celsius")["action"], "pass_through")
+
+    def test_no_code_comments_is_not_a_no_code_request(self):
+        a = analyze("Write a function in Python that parses ISO dates, with no code comments")
+        self.assertNotIn("CONFLICTING_INSTRUCTIONS", codes(a) + a["suppressed_gaps"])
+
+    def test_negation_window(self):
+        for p, hit in (("Without writing any code, implement a binary search in Rust.", "without writing any code"),
+                       ("Don't use any code, but write a script that renames files.", "don't use any code")):
+            a = analyze(p)
+            gap = [g for g in a["gaps"] if g["code"] == "CONFLICTING_INSTRUCTIONS"]
+            self.assertEqual(len(gap), 1, p)
+            self.assertIn(hit, gap[0]["evidence"])
+
+    def test_numeric_length_conflicts(self):
+        for p, pair in (("Write a short story, at least 5000 words, about a lighthouse keeper.", '"short" or "5000 words"'),
+                        ("Write a brief summary, 10 pages, for our board.", '"brief" or "10 pages"'),
+                        ("Give a one-sentence explanation of TCP in 2,000 words.", '"one sentence" or "2,000 words"')):
+            gap = [g for g in analyze(p)["gaps"] if g["code"] == "CONFLICTING_INSTRUCTIONS"]
+            self.assertEqual(len(gap), 1, p)
+            self.assertIn(pair, gap[0]["evidence"])
+
+    def test_reasonable_lengths_do_not_conflict(self):
+        for p in ("Write a short 500-word story about a fox for kids.", "Give a brief 2-page summary for my boss.",
+                  "Write a 5000 word essay on trade policy for economists."):
+            self.assertNotIn("CONFLICTING_INSTRUCTIONS", codes(analyze(p)), p)
+
+    def test_numbers_with_units(self):
+        self.assertEqual(analyzer.numbers_with_units("at least 3,000 words, a 10-page memo, R2 x86 72F"),
+                         [("3,000", 3000, "words"), ("10", 10, "page"), ("72", 72, "f")])
+        self.assertEqual(analyzer.numbers_with_units("99999999999 words"), [("99999999999", 1_000_000_000, "words")])
+
+    def test_transformations_need_no_format(self):
+        a = analyze("Translate 'the meeting moved to Thursday afternoon' into Spanish.")
+        self.assertEqual(a["task"], "transform")
+        self.assertEqual(a["action"], "pass_through")
 
 
 class AmplifyTests(unittest.TestCase):

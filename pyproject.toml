@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "prompt-amplifier"
-version = "1.0.0"
+version = "1.1.0"
 description = "Model-agnostic, offline-first intent linter, fluency coach, pre-write workbench and prompt library for any AI/SI. Python, Rust and SCRAWL."
 readme = "README.md"
 license = "Apache-2.0"

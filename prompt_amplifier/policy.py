@@ -17,8 +17,11 @@ VM and checks it against these functions and against the Rust binary.
 from __future__ import annotations
 
 # Gap ids are in priority order (1 = most important). Weights and severities match lexicon.json.
-WEIGHTS = (35, 25, 15, 10, 10, 10, 10)
-SEVERITY = (3, 3, 2, 2, 1, 1, 1)  # 3 = high, 2 = medium, 1 = low
+# Id 8 (BROAD_REQUEST, added in 1.1) is medium severity but last in priority: it only fires on short
+# prompts, where the other gaps' questions (audience, vague wording) usually narrow the ask anyway.
+WEIGHTS = (35, 25, 15, 10, 10, 10, 10, 15)
+SEVERITY = (3, 3, 2, 2, 1, 1, 1, 2)  # 3 = high, 2 = medium, 1 = low
+GAP_COUNT = len(WEIGHTS)
 PASS_THROUGH, LIGHT_POLISH, AMPLIFY = 1, 2, 3
 ACTION_NAMES = {PASS_THROUGH: "pass_through", LIGHT_POLISH: "light_polish", AMPLIFY: "amplify"}
 FORMAT_IDS = {"plain": 1, "markdown": 2, "xml": 3, "scrawl": 4}

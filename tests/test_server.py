@@ -49,7 +49,7 @@ class ApiContract:
     def test_health(self):
         status, body, headers = self.client.call("GET", "/api/health")
         self.assertEqual(status, 200)
-        self.assertEqual(body, {"status": "ok", "engine": self.engine, "version": "1.0.0"})
+        self.assertEqual(body, {"status": "ok", "engine": self.engine, "version": "1.1.0"})
         self.assertEqual(headers["X-Content-Type-Options"], "nosniff")
         self.assertIn("default-src 'self'", headers["Content-Security-Policy"])
 

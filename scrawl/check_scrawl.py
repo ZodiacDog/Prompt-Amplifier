@@ -43,20 +43,20 @@ def _flags_expected_classifier(inputs: tuple[int, ...]) -> list[int]:
 
 PROGRAMS = {
     "intent_scorer.scrawl": {
-        "registers": ["R1", "R2", "R3", "R4", "R5", "R6", "R7"],
-        "domain": list(itertools.product((0, 1), repeat=7)),
+        "registers": [f"R{i}" for i in range(1, policy.GAP_COUNT + 1)],
+        "domain": list(itertools.product((0, 1), repeat=policy.GAP_COUNT)),
         "expected": _flags_expected_scorer,
         "sample": [75, 2],
     },
     "gap_classifier.scrawl": {
-        "registers": ["R1", "R2", "R3", "R4", "R5", "R6", "R7"],
-        "domain": list(itertools.product((0, 1), repeat=7)),
+        "registers": [f"R{i}" for i in range(1, policy.GAP_COUNT + 1)],
+        "domain": list(itertools.product((0, 1), repeat=policy.GAP_COUNT)),
         "expected": _flags_expected_classifier,
         "sample": [2, 4, 7, 3],
     },
     "coach_policy.scrawl": {
         "registers": ["R1", "R2", "R3"],
-        "domain": list(itertools.product(range(0, 5), range(0, 8), (0, 1))),
+        "domain": list(itertools.product(range(0, 5), range(0, policy.GAP_COUNT + 1), (0, 1))),
         "expected": lambda i: list(policy.coach(i[0], i[1], bool(i[2]))),
         "sample": [2, 1],
     },

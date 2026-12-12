@@ -44,10 +44,11 @@
       <div id="folder-pills" class="pills" role="tablist" aria-label="Folders"></div>
       <p id="drag-note" class="muted tiny">Drag cards to reorder.</p>
       <ul id="lib-list" class="cards"></ul>
-      <div class="lib-foot">
-        <button id="export-json" class="btn small ghost" type="button">Export JSON</button>
-        <button id="export-md" class="btn small ghost" type="button">Export MD</button>
-        <label class="btn small ghost" for="import-file">Import…</label>
+      <div class="lib-foot" role="group" aria-label="Back up or share your library">
+        <span class="muted tiny foot-label">Export / import library</span>
+        <button id="export-json" class="btn small" type="button" title="Download the whole library as JSON">↓ JSON</button>
+        <button id="export-md" class="btn small" type="button" title="Download the whole library as Markdown">↓ Markdown</button>
+        <button id="import-btn" class="btn small" type="button" title="Merge prompts from a JSON or Markdown export">↑ Import…</button>
         <input id="import-file" type="file" accept=".json,.md,.markdown" hidden>
       </div>
     </aside>
@@ -106,24 +107,31 @@
           <p id="summary" class="muted"></p>
         </div>
       </div>
-      <div id="gaps" class="gaps"></div>
+      <div class="out-bar" id="out-bar">
+        <h3>Amplified prompt</h3>
+        <span class="spacer"></span>
+        <span id="drag-handle" class="drag-handle" draggable="true"
+          title="Drag the amplified prompt into any AI chat box">⠿ Drag out</span>
+        <button id="copy" class="btn primary small" type="button" title="Copy the amplified prompt (Ctrl/Cmd + Shift + C)">Copy prompt</button>
+      </div>
+      <div id="output" class="output-card" draggable="true" title="Drag this card into any AI chat box">
+        <pre id="output-text" class="output-text"></pre>
+        <div id="diff" class="diff" hidden></div>
+      </div>
+      <div class="out-foot tiny">
+        <label class="toggle"><input id="diff-toggle" type="checkbox"> Before / After</label>
+        <span id="copy-state" class="copy-state" aria-live="polite"></span>
+        <span class="muted keys" title="Keyboard shortcuts"><kbd>Ctrl/⌘ Shift C</kbd> copy · <kbd>Ctrl/⌘ S</kbd> save</span>
+      </div>
       <div id="questions" class="questions" hidden>
         <h3>Quick questions <small>answers update the prompt live</small></h3>
         <div id="question-list"></div>
       </div>
-      <div class="out-head">
-        <h3>Amplified prompt</h3>
-        <label class="toggle"><input id="diff-toggle" type="checkbox"> Before / After</label>
+      <div id="gaps-wrap" hidden>
+        <h3 id="gaps-head">What to fix</h3>
+        <div id="gaps" class="gaps"></div>
       </div>
-      <div id="output" class="output-card" draggable="true" title="Drag this card into any AI chat box">
-        <div class="drag-hint">⠿ drag into any AI chat</div>
-        <pre id="output-text" class="output-text"></pre>
-        <div id="diff" class="diff" hidden></div>
-      </div>
-      <div class="row">
-        <button id="copy" class="btn primary big" type="button">Copy prompt</button>
-        <span id="copy-state" class="copy-state" aria-live="polite"></span>
-      </div>
+      <div id="clear-note" class="clear-note" hidden>✓ Nothing to fix. This prompt says what it wants; the coach stays quiet.</div>
     </section>
   </main>
   <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>

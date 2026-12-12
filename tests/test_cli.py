@@ -103,7 +103,7 @@ class CliTests(unittest.TestCase):
                 self.assertEqual(json.loads(r.stdout)["analyses"], 104)
 
     def test_version(self):
-        self.assertIn("prompt-amp 1.0.0", run(["--version"]).stdout)
+        self.assertIn("prompt-amp 1.1.0", run(["--version"]).stdout)
 
 
 if __name__ == "__main__":

@@ -17,7 +17,7 @@ use library::Library;
 use std::io::{BufRead, IsTerminal, Read, Write};
 use std::time::Instant;
 
-const USAGE: &str = "prompt-amp-rs 1.0.0 (rust) - intent linter, fluency coach and prompt library for any AI/SI
+const USAGE: &str = "prompt-amp-rs 1.1.0 (rust) - intent linter, fluency coach and prompt library for any AI/SI
 
 usage:
   prompt-amp-rs analyze [TEXT...] [-f FILE] [--format plain|markdown|xml|scrawl] [--answer CODE=TEXT]... [--fail-under N] [--json]

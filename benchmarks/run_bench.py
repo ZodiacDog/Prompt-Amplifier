@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0
 # Copyright (c) 2026 Michael L. McKnight (ML), ML Innovations Research Lab
 # Prompt Amplifier: https://github.com/ZodiacDog/Prompt-Amplifier · contributor: Korg (AI assistant)
-"""Measure Prompt Amplifier on benchmarks/eval_suite.json and write benchmarks/results.json.
+"""Measure Prompt Amplifier on its two labeled suites and write benchmarks/results.json.
+
+  benchmarks/eval_suite.json     52 cases, the regression baseline the rules were developed against
+  benchmarks/heldout_suite.json  20 cases written before the 1.1 changes and never tuned against
+                                 (its SHA-256 is recorded so any later edit is visible)
 
   python3 benchmarks/run_bench.py [--rust rust/target/release/prompt-amp-rs] [--iterations 200]
 
@@ -17,6 +21,7 @@ Reports, with nothing estimated:
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import os
 import platform
@@ -32,6 +37,7 @@ from prompt_amplifier import analyzer  # noqa: E402
 from prompt_amplifier.cli import main as cli_main  # noqa: E402,F401
 
 SUITE = os.path.join(HERE, "eval_suite.json")
+HELDOUT = os.path.join(HERE, "heldout_suite.json")
 
 
 def evaluate(cases: list[dict]) -> dict:
@@ -84,6 +90,23 @@ def evaluate(cases: list[dict]) -> dict:
     }
 
 
+def sha256(path: str) -> str:
+    with open(path, "rb") as handle:
+        return hashlib.sha256(handle.read()).hexdigest()
+
+
+def print_accuracy(title: str, acc: dict) -> None:
+    print(f"{title}: action accuracy {acc['action_correct']}/{acc['cases']} ({acc['action_accuracy']:.1%}), "
+          f"pass-vs-intervene {acc['pass_vs_intervene_correct']}/{acc['cases']} ({acc['pass_vs_intervene_accuracy']:.1%})")
+    print(f"  false nags on clear prompts {acc['false_nags_on_clear_prompts']}, missed interventions {acc['missed_interventions']}")
+    print(f"  gap precision {acc['gap_precision']:.3f} recall {acc['gap_recall']:.3f} F1 {acc['gap_f1']:.3f}; "
+          f"exact gap sets {acc['exact_gap_set_matches']}/{acc['cases']}")
+    for cat, v in acc["per_category"].items():
+        print(f"  {cat:<15} action {v['action_correct']}/{v['cases']}  pass-vs-intervene {v['pass_vs_intervene_correct']}/{v['cases']}")
+    print(f"  plain mode: {acc['plain_mode_changed_prompts']} prompts changed, mean +{acc['plain_mode_mean_words_added']} words "
+          f"(max +{acc['plain_mode_max_words_added']})")
+
+
 def parity(rust: str, cases: list[dict]) -> dict:
     items = [{"prompt": c["prompt"], "format": f} for c in cases for f in analyzer.FORMATS]
     out = subprocess.run([rust, "batch"], input="\n".join(json.dumps(i) for i in items), capture_output=True,
@@ -123,6 +146,8 @@ def main() -> int:
     args = parser.parse_args()
     with open(SUITE, encoding="utf-8") as handle:
         suite = json.load(handle)
+    with open(HELDOUT, encoding="utf-8") as handle:
+        heldout = json.load(handle)
     report = {
         "measured_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "engine_version": analyzer.VERSION,
@@ -130,24 +155,20 @@ def main() -> int:
                         "cpu_count": os.cpu_count()},
         "suite": {"file": "benchmarks/eval_suite.json", "labeling": suite["labeling"]},
         "accuracy": evaluate(suite["cases"]),
+        "heldout_suite": {"file": "benchmarks/heldout_suite.json", "sha256": sha256(HELDOUT),
+                          "frozen": heldout["frozen"], "labeling": heldout["labeling"]},
+        "heldout_accuracy": evaluate(heldout["cases"]),
     }
     if args.rust:
         report["environment"]["rustc"] = subprocess.run(["rustc", "--version"], capture_output=True, text=True).stdout.strip()
-        report["python_rust_parity"] = parity(args.rust, suite["cases"])
+        report["python_rust_parity"] = parity(args.rust, suite["cases"] + heldout["cases"])
     report["throughput"] = throughput(args.rust, args.iterations)
     with open(args.out, "w", encoding="utf-8") as handle:
         json.dump(report, handle, indent=2)
         handle.write("\n")
-    acc = report["accuracy"]
-    print(f"cases {acc['cases']}: action accuracy {acc['action_correct']}/{acc['cases']} ({acc['action_accuracy']:.1%}), "
-          f"pass-vs-intervene {acc['pass_vs_intervene_correct']}/{acc['cases']} ({acc['pass_vs_intervene_accuracy']:.1%})")
-    print(f"false nags on clear prompts {acc['false_nags_on_clear_prompts']}, missed interventions {acc['missed_interventions']}")
-    print(f"gap precision {acc['gap_precision']:.3f} recall {acc['gap_recall']:.3f} F1 {acc['gap_f1']:.3f}; "
-          f"exact gap sets {acc['exact_gap_set_matches']}/{acc['cases']}")
-    for cat, v in acc["per_category"].items():
-        print(f"  {cat:<15} action {v['action_correct']}/{v['cases']}  pass-vs-intervene {v['pass_vs_intervene_correct']}/{v['cases']}")
-    print(f"plain mode: {acc['plain_mode_changed_prompts']} prompts changed, mean +{acc['plain_mode_mean_words_added']} words "
-          f"(max +{acc['plain_mode_max_words_added']})")
+    print_accuracy("regression baseline (52 cases)", report["accuracy"])
+    print_accuracy(f"held-out edge cases ({report['heldout_accuracy']['cases']} cases, sha256 "
+                   f"{report['heldout_suite']['sha256'][:12]})", report["heldout_accuracy"])
     if "python_rust_parity" in report:
         p = report["python_rust_parity"]
         print(f"Python vs Rust: {p['identical']}/{p['compared']} identical outputs")

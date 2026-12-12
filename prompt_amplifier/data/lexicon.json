@@ -1,5 +1,5 @@
 {
-  "version": "1.0.0",
+  "version": "1.1.0",
   "question_starters": [
     "what",
     "who",
@@ -20,10 +20,8 @@
     "will",
     "should",
     "does",
-    "do",
     "did",
     "has",
-    "have",
     "am"
   ],
   "polite_openers": [
@@ -363,6 +361,19 @@
       ]
     },
     {
+      "name": "transform",
+      "tokens": [
+        "translate",
+        "translation",
+        "convert",
+        "conversion",
+        "transcribe",
+        "transliterate",
+        "proofread",
+        "spellcheck"
+      ]
+    },
+    {
       "name": "analysis",
       "tokens": [
         "analyze",
@@ -377,7 +388,6 @@
         "audit",
         "benchmark",
         "research",
-        "report",
         "investigate",
         "diagnose",
         "critique",
@@ -416,7 +426,6 @@
         "compose",
         "rewrite",
         "edit",
-        "proofread",
         "blog",
         "essay",
         "email",
@@ -442,7 +451,9 @@
         "thread",
         "copy",
         "description",
-        "cover"
+        "cover",
+        "presentation",
+        "pitch"
       ]
     },
     {
@@ -510,8 +521,6 @@
     "column",
     "rows",
     "spreadsheet",
-    "file",
-    "files",
     "points",
     "faq",
     "q",
@@ -594,7 +603,26 @@
     "free",
     "cheap",
     "ignore",
-    "skip"
+    "skip",
+    "brief",
+    "briefly",
+    "short",
+    "shorter",
+    "concise",
+    "succinct",
+    "terse",
+    "detailed",
+    "thorough",
+    "exhaustive",
+    "comprehensive",
+    "formal",
+    "informal",
+    "casual",
+    "tone",
+    "haiku",
+    "sonnet",
+    "limerick",
+    "tldr"
   ],
   "constraint_phrases": [
     "at most",
@@ -788,8 +816,7 @@
     "amazing",
     "perfect",
     "engaging",
-    "interesting",
-    "fix"
+    "interesting"
   ],
   "measure_tokens": [
     "percent",
@@ -852,7 +879,13 @@
         "tldr",
         "quick"
       ],
-      "a_phrases": [],
+      "a_phrases": [
+        "one sentence",
+        "one line",
+        "one paragraph",
+        "single sentence",
+        "single paragraph"
+      ],
       "b_tokens": [
         "exhaustive",
         "exhaustively",
@@ -866,20 +899,69 @@
       "b_phrases": [
         "in depth",
         "every detail",
-        "all details"
+        "all details",
+        "in detail",
+        "in great detail",
+        "full detail"
+      ]
+    },
+    {
+      "a_tokens": [
+        "brief",
+        "briefly",
+        "short",
+        "concise",
+        "succinct",
+        "terse",
+        "tldr"
+      ],
+      "a_phrases": [
+        "one sentence",
+        "one line",
+        "one paragraph",
+        "single sentence",
+        "single paragraph"
+      ],
+      "b_tokens": [],
+      "b_phrases": [],
+      "b_lengths": [
+        [
+          "word",
+          1000
+        ],
+        [
+          "words",
+          1000
+        ],
+        [
+          "page",
+          3
+        ],
+        [
+          "pages",
+          3
+        ],
+        [
+          "paragraph",
+          6
+        ],
+        [
+          "paragraphs",
+          6
+        ],
+        [
+          "sentence",
+          10
+        ],
+        [
+          "sentences",
+          10
+        ]
       ]
     },
     {
       "a_tokens": [],
-      "a_phrases": [
-        "no code",
-        "without code",
-        "do not include code",
-        "don t include code",
-        "do not write code",
-        "don t write code",
-        "no programming"
-      ],
+      "a_phrases": [],
       "b_tokens": [
         "script",
         "function",
@@ -888,7 +970,35 @@
         "implementation",
         "program"
       ],
-      "b_phrases": []
+      "b_phrases": [],
+      "a_negated": {
+        "negators": [
+          "no",
+          "not",
+          "without",
+          "never",
+          "avoid",
+          "t"
+        ],
+        "targets": [
+          "code",
+          "coding",
+          "programming"
+        ],
+        "window": 3,
+        "not_followed_by": [
+          "comment",
+          "comments",
+          "style",
+          "formatting",
+          "review",
+          "reviews",
+          "docs",
+          "documentation",
+          "quality",
+          "smells"
+        ]
+      }
     },
     {
       "a_tokens": [
@@ -1010,15 +1120,72 @@
       "xml_tag": "context",
       "placeholder": "[who it is for and what they already know]",
       "question": "Who is this for, and what do they already know?"
+    },
+    {
+      "id": 8,
+      "code": "BROAD_REQUEST",
+      "severity": "medium",
+      "weight": 15,
+      "title": "Too broad",
+      "why": "\"{topic}\" could fill a book; with no focus the model picks one for you, usually a generic overview.",
+      "plain_label": "Focus",
+      "markdown_heading": "Focus",
+      "xml_tag": "focus",
+      "placeholder": "[which part of {topic}, how deep, and what it is for]",
+      "question": "Which part of {topic} matters to you, and what will you use it for?"
     }
   ],
   "section_order": [
     "MISSING_GOAL",
     "CONFLICTING_INSTRUCTIONS",
     "VAGUE_VERBS_OR_QUANTIFIERS",
+    "BROAD_REQUEST",
     "MISSING_AUDIENCE_OR_CONTEXT",
     "MISSING_CONSTRAINTS",
     "MISSING_OUTPUT_FORMAT",
     "MISSING_VERIFICATION"
+  ],
+  "weak_verbs": [
+    "help",
+    "tell",
+    "talk",
+    "assist",
+    "show"
+  ],
+  "topic_only_phrases": [
+    "help me with",
+    "help me out with",
+    "help with",
+    "tell me about",
+    "tell me something about",
+    "tell me more about",
+    "talk about",
+    "talk to me about",
+    "thoughts on",
+    "info on",
+    "information on",
+    "information about",
+    "assist with",
+    "assist me with"
+  ],
+  "broad_tasks": [
+    "explain",
+    "writing",
+    "planning",
+    "analysis"
+  ],
+  "deictic_tokens": [
+    "this",
+    "these",
+    "that",
+    "those",
+    "it",
+    "below",
+    "above",
+    "attached",
+    "following",
+    "here",
+    "my",
+    "our"
   ]
 }

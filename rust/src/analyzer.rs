@@ -9,7 +9,7 @@ use crate::policy;
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-pub const VERSION: &str = "1.0.0";
+pub const VERSION: &str = "1.1.0";
 pub const FORMATS: [&str; 4] = ["plain", "markdown", "xml", "scrawl"];
 const LEXICON_JSON: &str = include_str!("../../prompt_amplifier/data/lexicon.json");
 
@@ -27,17 +27,37 @@ pub struct Gap {
     pub question: String,
 }
 
+/// "without writing any code": a target word with a negator up to "window" tokens before it,
+/// unless the target is followed by a modifier word ("no code comments").
+pub struct Negated {
+    negators: HashSet<String>,
+    targets: HashSet<String>,
+    not_followed_by: HashSet<String>,
+    window: usize,
+}
+
+/// One side of a conflict rule.
+pub struct Side {
+    tokens: Vec<String>,
+    phrases: Vec<String>,
+    negated: Option<Negated>,
+    /// (unit, minimum): "5000 words" matches ("words", 1000).
+    lengths: Vec<(String, i64)>,
+}
+
 pub struct Conflict {
-    a_tokens: Vec<String>,
-    a_phrases: Vec<String>,
-    b_tokens: Vec<String>,
-    b_phrases: Vec<String>,
+    a: Side,
+    b: Side,
 }
 
 pub struct Lexicon {
     question_starters: HashSet<String>,
     polite_openers: Vec<Vec<String>>,
     action_verbs: HashSet<String>,
+    strong_verbs: HashSet<String>,
+    topic_only_phrases: Vec<String>,
+    deictic_tokens: HashSet<String>,
+    broad_tasks: Vec<String>,
     content_exclude: HashSet<String>,
     categories: Vec<(String, HashSet<String>)>,
     format_markers: HashSet<String>,
@@ -62,8 +82,40 @@ fn set_of(v: &Json, key: &str) -> HashSet<String> {
 fn list_of(v: &Json, key: &str) -> Vec<String> {
     v.get(key).map(Json::str_list).unwrap_or_default()
 }
+/// Phrase lists are stored padded (" at least ") so matching needs no allocation per prompt.
+fn padded_of(v: &Json, key: &str) -> Vec<String> {
+    list_of(v, key).into_iter().map(|p| format!(" {} ", p)).collect()
+}
+
 fn text_of(v: &Json, key: &str) -> String {
     v.get(key).and_then(Json::as_str).unwrap_or("").to_string()
+}
+
+fn side_of(rule: &Json, side: &str) -> Side {
+    let negated = rule.get(&format!("{}_negated", side)).map(|spec| Negated {
+        negators: set_of(spec, "negators"),
+        targets: set_of(spec, "targets"),
+        not_followed_by: set_of(spec, "not_followed_by"),
+        window: spec.get("window").and_then(Json::as_i64).unwrap_or(0) as usize,
+    });
+    let lengths = rule
+        .get(&format!("{}_lengths", side))
+        .and_then(Json::as_arr)
+        .map(|rows| {
+            rows.iter()
+                .filter_map(|row| {
+                    let pair = row.as_arr()?;
+                    Some((pair.first()?.as_str()?.to_string(), pair.get(1)?.as_i64()?))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    Side {
+        tokens: list_of(rule, &format!("{}_tokens", side)),
+        phrases: padded_of(rule, &format!("{}_phrases", side)),
+        negated,
+        lengths,
+    }
 }
 
 pub fn lexicon() -> &'static Lexicon {
@@ -85,12 +137,7 @@ pub fn lexicon() -> &'static Lexicon {
             .map(|rules| {
                 rules
                     .iter()
-                    .map(|r| Conflict {
-                        a_tokens: list_of(r, "a_tokens"),
-                        a_phrases: list_of(r, "a_phrases"),
-                        b_tokens: list_of(r, "b_tokens"),
-                        b_phrases: list_of(r, "b_phrases"),
-                    })
+                    .map(|r| Conflict { a: side_of(r, "a"), b: side_of(r, "b") })
                     .collect()
             })
             .unwrap_or_default();
@@ -115,6 +162,9 @@ pub fn lexicon() -> &'static Lexicon {
                     .collect()
             })
             .unwrap_or_default();
+        let action_verbs = set_of(&v, "action_verbs");
+        let weak = set_of(&v, "weak_verbs");
+        let strong_verbs = action_verbs.difference(&weak).cloned().collect();
         Lexicon {
             question_starters: set_of(&v, "question_starters"),
             polite_openers: v
@@ -122,17 +172,21 @@ pub fn lexicon() -> &'static Lexicon {
                 .and_then(Json::as_arr)
                 .map(|a| a.iter().map(Json::str_list).collect())
                 .unwrap_or_default(),
-            action_verbs: set_of(&v, "action_verbs"),
+            action_verbs,
+            strong_verbs,
+            topic_only_phrases: padded_of(&v, "topic_only_phrases"),
+            deictic_tokens: set_of(&v, "deictic_tokens"),
+            broad_tasks: list_of(&v, "broad_tasks"),
             content_exclude: exclude,
             categories,
             format_markers: set_of(&v, "format_markers"),
             code_format_markers: set_of(&v, "code_format_markers"),
             constraint_tokens: set_of(&v, "constraint_tokens"),
-            constraint_phrases: list_of(&v, "constraint_phrases"),
+            constraint_phrases: padded_of(&v, "constraint_phrases"),
             audience_tokens: set_of(&v, "audience_tokens"),
-            audience_phrases: list_of(&v, "audience_phrases"),
+            audience_phrases: padded_of(&v, "audience_phrases"),
             verification_tokens: set_of(&v, "verification_tokens"),
-            verification_phrases: list_of(&v, "verification_phrases"),
+            verification_phrases: padded_of(&v, "verification_phrases"),
             vague_tokens: set_of(&v, "vague_tokens"),
             measure_tokens: set_of(&v, "measure_tokens"),
             conflicts,
@@ -187,10 +241,64 @@ fn display(phrase: &str) -> String {
     phrase.replace("n t ", "n't ")
 }
 
+/// Every number written in the text (digits, optional thousands commas) with the ASCII word right
+/// after it, lower-cased: "at least 3,000 words" -> ("3,000", 3000, "words"), "10-page" -> ("10",
+/// 10, "page"). Numbers glued to a preceding letter or digit ("R2", "x86") are skipped.
+pub fn numbers_with_units(text: &str) -> Vec<(String, i64, String)> {
+    // Every byte this scan cares about is ASCII; bytes of multi-byte UTF-8 characters are >= 0x80,
+    // so they never look like digits, letters, spaces, hyphens or commas.
+    let c = text.as_bytes();
+    let n = c.len();
+    let mut out = Vec::new();
+    let mut i = 0;
+    while i < n {
+        if c[i].is_ascii_digit() && (i == 0 || !c[i - 1].is_ascii_alphanumeric()) {
+            let mut j = i;
+            while j < n && (c[j].is_ascii_digit() || (c[j] == b',' && j + 1 < n && c[j + 1].is_ascii_digit())) {
+                j += 1;
+            }
+            let raw = text[i..j].to_string();
+            let mut k = j;
+            while k < n && (c[k] == b' ' || c[k] == b'-') {
+                k += 1;
+            }
+            let mut m = k;
+            while m < n && c[m].is_ascii_alphabetic() {
+                m += 1;
+            }
+            let digits: String = raw.chars().filter(|ch| *ch != ',').collect();
+            let value = if digits.len() <= 9 { digits.parse().unwrap_or(0) } else { 1_000_000_000 };
+            let unit = text[k..m].to_ascii_lowercase();
+            out.push((raw, value, unit));
+            i = j;
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn negated_match(tokens: &[String], spec: &Negated) -> Option<String> {
+    for (j, tok) in tokens.iter().enumerate() {
+        if !spec.targets.contains(tok) || (j + 1 < tokens.len() && spec.not_followed_by.contains(&tokens[j + 1])) {
+            continue;
+        }
+        for i in j.saturating_sub(spec.window)..j {
+            if spec.negators.contains(&tokens[i]) {
+                let start = if tokens[i] == "t" && i > 0 { i - 1 } else { i };
+                return Some(display(&tokens[start..=j].join(" ")));
+            }
+        }
+    }
+    None
+}
+
 struct Features {
     tokens: Vec<String>,
     set: HashSet<String>,
     joined: String,
+    numbers: Vec<(String, i64, String)>,
+    has_digit: bool,
     is_question: bool,
     has_action: bool,
     content: usize,
@@ -217,22 +325,39 @@ impl Features {
                 task = name.clone();
             }
         }
-        Features { tokens, set, joined, is_question, has_action, content, task }
+        let numbers = numbers_with_units(text);
+        // Every ASCII digit belongs to some token, so "a token contains a digit" == "the text has one".
+        let has_digit = text.bytes().any(|b| b.is_ascii_digit());
+        Features { tokens, set, joined, numbers, has_digit, is_question, has_action, content, task }
     }
     fn any_in(&self, words: &HashSet<String>) -> bool {
         self.tokens.iter().any(|t| words.contains(t))
     }
+    /// phrases are pre-padded with one space on each side.
     fn has_phrase(&self, phrases: &[String]) -> bool {
-        phrases.iter().any(|p| self.joined.contains(&format!(" {} ", p)))
+        phrases.iter().any(|p| self.joined.contains(p.as_str()))
     }
+    /// Any token containing a digit ("5", "72f", "200ms"); computed once per prompt.
     fn has_digit_token(&self) -> bool {
-        self.tokens.iter().any(|t| t.chars().all(|c| c.is_ascii_digit()))
+        self.has_digit
     }
-    fn first_match(&self, words: &[String], phrases: &[String]) -> Option<String> {
-        if let Some(w) = words.iter().find(|w| self.set.contains(*w)) {
+    /// The first thing in the prompt that matches one side of a conflict rule, for display.
+    fn first_match(&self, side: &Side) -> Option<String> {
+        if let Some(w) = side.tokens.iter().find(|w| self.set.contains(*w)) {
             return Some(w.clone());
         }
-        phrases.iter().find(|p| self.joined.contains(&format!(" {} ", p))).map(|p| display(p))
+        if let Some(p) = side.phrases.iter().find(|p| self.joined.contains(p.as_str())) {
+            return Some(display(&p[1..p.len() - 1]));
+        }
+        if let Some(hit) = side.negated.as_ref().and_then(|spec| negated_match(&self.tokens, spec)) {
+            return Some(hit);
+        }
+        for (raw, value, unit) in &self.numbers {
+            if side.lengths.iter().any(|(want, min)| unit == want && value >= min) {
+                return Some(format!("{} {}", raw, unit));
+            }
+        }
+        None
     }
 }
 
@@ -242,14 +367,19 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
     let f = Features::new(text, lex);
     let mut found: Found = Vec::new();
     let count = f.tokens.len();
-    if count == 0 || !(f.is_question || f.has_action) || f.content == 0 {
+    // A topic-only ask ("Tell me about AI", "Help me with my presentation") names a subject but no
+    // result: only weak verbs, and nothing else (format, number) that says what to produce.
+    let topic_only = f.has_phrase(&lex.topic_only_phrases)
+        && !f.any_in(&lex.strong_verbs)
+        && !f.any_in(&lex.format_markers)
+        && !f.has_digit_token();
+    if count == 0 || !(f.is_question || f.has_action) || f.content == 0 || topic_only {
         found.push(("MISSING_GOAL".into(), vec![]));
     }
+    let goal_missing = !found.is_empty();
     let mut pairs = Vec::new();
     for rule in &lex.conflicts {
-        if let (Some(a), Some(b)) =
-            (f.first_match(&rule.a_tokens, &rule.a_phrases), f.first_match(&rule.b_tokens, &rule.b_phrases))
-        {
+        if let (Some(a), Some(b)) = (f.first_match(&rule.a), f.first_match(&rule.b)) {
             pairs.push((a, b));
         }
     }
@@ -274,7 +404,9 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
         {
             found.push(("MISSING_VERIFICATION".into(), vec![]));
         }
-        if count >= lex.complex_min_tokens {
+        // Format and limits shape a result: skipped when no result is named yet, and for
+        // transformations (translate, convert, proofread), which take both from the input.
+        if count >= lex.complex_min_tokens && !goal_missing && task != "transform" {
             let has_format = f.any_in(&lex.format_markers) || (task == "code" && f.any_in(&lex.code_format_markers));
             if !has_format {
                 found.push(("MISSING_OUTPUT_FORMAT".into(), vec![]));
@@ -288,6 +420,25 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
             && !f.has_phrase(&lex.audience_phrases)
         {
             found.push(("MISSING_AUDIENCE_OR_CONTEXT".into(), vec![]));
+        }
+        // A short open-ended request with nothing that narrows it ("Explain quantum computing",
+        // "Give me a workout plan"): no number, format, limit, audience or reference to given text.
+        if lex.broad_tasks.iter().any(|t| t == task)
+            && !goal_missing
+            && count < lex.complex_min_tokens
+            && !f.has_digit_token()
+            && !f.any_in(&lex.format_markers)
+            && !f.any_in(&lex.constraint_tokens)
+            && !f.has_phrase(&lex.constraint_phrases)
+            && !f.any_in(&lex.audience_tokens)
+            && !f.has_phrase(&lex.audience_phrases)
+            && !f.any_in(&lex.deictic_tokens)
+        {
+            let topic: Vec<&str> =
+                f.tokens.iter().filter(|t| !lex.content_exclude.contains(*t)).map(String::as_str).collect();
+            if !topic.is_empty() {
+                found.push(("BROAD_REQUEST".into(), vec![("topic".into(), topic.join(" "))]));
+            }
         }
     }
     (f, found)
@@ -384,8 +535,8 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
         answers.iter().rev().find(|(k, _)| k == code).map(|(_, v)| ascii_trim(v).to_string()).unwrap_or_default()
     };
     let (features, found) = detect(&text, lex);
-    let by_id = |id: i64| lex.gaps.iter().find(|g| g.id == id).expect("gap ids 1-7 in lexicon");
-    let mut flags = [false; 7];
+    let by_id = |id: i64| lex.gaps.iter().find(|g| g.id == id).expect("gap ids 1-8 in lexicon");
+    let mut flags = [false; policy::GAP_COUNT];
     for (i, slot) in flags.iter_mut().enumerate() {
         let code = &by_id(i as i64 + 1).code;
         *slot = found.iter().any(|(c, _)| c == code);
@@ -414,7 +565,7 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
             why: fill(&g.why, subs),
             question: fill(&g.question, subs),
             placeholder: fill(&g.placeholder, subs),
-            evidence: get("word").or_else(|| get("pairs")).unwrap_or_default(),
+            evidence: get("word").or_else(|| get("pairs")).or_else(|| get("topic")).unwrap_or_default(),
         });
     }
     let shown: Vec<&Built> = if show == 1 { built.iter().collect() } else { Vec::new() };
@@ -530,6 +681,44 @@ mod tests {
         let ans = vec![("MISSING_OUTPUT_FORMAT".to_string(), " a table ".to_string())];
         let a = analyze("Write a blog post about remote work productivity tips", "plain", &ans);
         assert!(a.get("amplified").unwrap().as_str().unwrap().ends_with("Output: a table"));
+    }
+
+    fn evidence(a: &Json, code: &str) -> Option<String> {
+        a.get("gaps")?.as_arr()?.iter().find(|g| g.get("code").and_then(Json::as_str) == Some(code))?.get("evidence")?.as_str().map(str::to_string)
+    }
+
+    #[test]
+    fn numbers_with_units_reads_commas_hyphens_and_skips_glued_digits() {
+        let got = numbers_with_units("at least 3,000 words, a 10-page memo, R2 x86 72F");
+        let want: Vec<(String, i64, String)> = vec![
+            ("3,000".into(), 3000, "words".into()),
+            ("10".into(), 10, "page".into()),
+            ("72".into(), 72, "f".into()),
+        ];
+        assert_eq!(got, want);
+    }
+
+    #[test]
+    fn topic_only_and_broad_asks() {
+        let a = analyze("Tell me about AI", "plain", &[]);
+        assert_eq!(codes(&a), vec!["MISSING_GOAL"]);
+        let b = analyze("Give me a workout plan", "plain", &[]);
+        assert_eq!(b.get("action").unwrap().as_str(), Some("light_polish"));
+        assert_eq!(evidence(&b, "BROAD_REQUEST").as_deref(), Some("workout"));
+        let c = analyze("Convert 72F to Celsius", "plain", &[]);
+        assert_eq!(c.get("action").unwrap().as_str(), Some("pass_through"));
+    }
+
+    #[test]
+    fn boundary_aware_and_numeric_conflicts() {
+        let a = analyze("Write a function in Python that parses ISO dates, with no code comments", "plain", &[]);
+        assert!(!codes(&a).contains(&"CONFLICTING_INSTRUCTIONS".to_string()));
+        let b = analyze("Without writing any code, implement a binary search in Rust.", "plain", &[]);
+        assert!(evidence(&b, "CONFLICTING_INSTRUCTIONS").unwrap().contains("without writing any code"));
+        let c = analyze("Write a short story, at least 5000 words, about a lighthouse keeper.", "plain", &[]);
+        assert!(evidence(&c, "CONFLICTING_INSTRUCTIONS").unwrap().contains("5000 words"));
+        let d = analyze("Write a short 500-word story about a fox for kids.", "plain", &[]);
+        assert!(!codes(&d).contains(&"CONFLICTING_INSTRUCTIONS".to_string()));
     }
 
     #[test]

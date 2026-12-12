@@ -1,6 +1,6 @@
 {
-  "measured_at": "2026-12-12T16:42:52Z",
-  "engine_version": "1.0.0",
+  "measured_at": "2026-12-12T17:16:06Z",
+  "engine_version": "1.1.0",
   "environment": {
     "python": "3.13.5",
     "platform": "Linux-6.12.115+-x86_64-with-glibc2.41",
@@ -14,61 +14,40 @@
   },
   "accuracy": {
     "cases": 52,
-    "action_accuracy": 0.6731,
-    "action_correct": 35,
-    "pass_vs_intervene_accuracy": 0.8462,
-    "pass_vs_intervene_correct": 44,
-    "false_nags_on_clear_prompts": 2,
-    "missed_interventions": 6,
-    "gap_precision": 0.6234,
-    "gap_recall": 0.8276,
-    "gap_f1": 0.7111,
-    "gap_true_positives": 48,
-    "gap_false_positives": 29,
-    "gap_false_negatives": 10,
-    "exact_gap_set_matches": 29,
+    "action_accuracy": 0.7692,
+    "action_correct": 40,
+    "pass_vs_intervene_accuracy": 0.9808,
+    "pass_vs_intervene_correct": 51,
+    "false_nags_on_clear_prompts": 0,
+    "missed_interventions": 1,
+    "gap_precision": 0.7333,
+    "gap_recall": 0.9483,
+    "gap_f1": 0.8271,
+    "gap_true_positives": 55,
+    "gap_false_positives": 20,
+    "gap_false_negatives": 3,
+    "exact_gap_set_matches": 33,
     "per_category": {
       "clear": {
         "cases": 20,
-        "action_correct": 18,
-        "pass_vs_intervene_correct": 18
+        "action_correct": 20,
+        "pass_vs_intervene_correct": 20
       },
       "underspecified": {
         "cases": 20,
-        "action_correct": 13,
-        "pass_vs_intervene_correct": 16
+        "action_correct": 18,
+        "pass_vs_intervene_correct": 20
       },
       "contradictory": {
         "cases": 12,
-        "action_correct": 4,
-        "pass_vs_intervene_correct": 10
+        "action_correct": 2,
+        "pass_vs_intervene_correct": 11
       }
     },
-    "plain_mode_changed_prompts": 28,
-    "plain_mode_mean_words_added": 27.9,
+    "plain_mode_changed_prompts": 31,
+    "plain_mode_mean_words_added": 25.3,
     "plain_mode_max_words_added": 60,
     "disagreements": [
-      {
-        "id": "clear-03",
-        "expected_action": "pass_through",
-        "got_action": "light_polish",
-        "score": 80,
-        "missing": [],
-        "extra": [
-          "MISSING_CONSTRAINTS",
-          "MISSING_OUTPUT_FORMAT"
-        ]
-      },
-      {
-        "id": "clear-06",
-        "expected_action": "pass_through",
-        "got_action": "pass_through",
-        "score": 90,
-        "missing": [],
-        "extra": [
-          "MISSING_OUTPUT_FORMAT"
-        ]
-      },
       {
         "id": "clear-15",
         "expected_action": "pass_through",
@@ -82,12 +61,11 @@
       {
         "id": "clear-17",
         "expected_action": "pass_through",
-        "got_action": "light_polish",
-        "score": 80,
+        "got_action": "pass_through",
+        "score": 90,
         "missing": [],
         "extra": [
-          "MISSING_AUDIENCE_OR_CONTEXT",
-          "MISSING_CONSTRAINTS"
+          "MISSING_AUDIENCE_OR_CONTEXT"
         ]
       },
       {
@@ -101,53 +79,24 @@
         ]
       },
       {
-        "id": "clear-20",
-        "expected_action": "pass_through",
-        "got_action": "pass_through",
-        "score": 90,
-        "missing": [],
-        "extra": [
-          "MISSING_AUDIENCE_OR_CONTEXT"
-        ]
-      },
-      {
-        "id": "under-05",
-        "expected_action": "amplify",
-        "got_action": "amplify",
-        "score": 40,
-        "missing": [],
-        "extra": [
-          "VAGUE_VERBS_OR_QUANTIFIERS"
-        ]
-      },
-      {
         "id": "under-08",
         "expected_action": "amplify",
-        "got_action": "pass_through",
-        "score": 100,
+        "got_action": "amplify",
+        "score": 65,
         "missing": [
-          "MISSING_AUDIENCE_OR_CONTEXT",
-          "MISSING_GOAL"
+          "MISSING_AUDIENCE_OR_CONTEXT"
         ],
         "extra": []
       },
       {
         "id": "under-09",
         "expected_action": "light_polish",
-        "got_action": "pass_through",
-        "score": 90,
-        "missing": [],
-        "extra": []
-      },
-      {
-        "id": "under-11",
-        "expected_action": "light_polish",
         "got_action": "light_polish",
-        "score": 80,
-        "missing": [
-          "MISSING_OUTPUT_FORMAT"
-        ],
-        "extra": []
+        "score": 75,
+        "missing": [],
+        "extra": [
+          "BROAD_REQUEST"
+        ]
       },
       {
         "id": "under-12",
@@ -166,16 +115,6 @@
         "extra": []
       },
       {
-        "id": "under-14",
-        "expected_action": "amplify",
-        "got_action": "light_polish",
-        "score": 85,
-        "missing": [
-          "MISSING_GOAL"
-        ],
-        "extra": []
-      },
-      {
         "id": "under-17",
         "expected_action": "amplify",
         "got_action": "amplify",
@@ -191,29 +130,20 @@
       {
         "id": "under-18",
         "expected_action": "light_polish",
-        "got_action": "pass_through",
-        "score": 90,
+        "got_action": "light_polish",
+        "score": 75,
         "missing": [],
-        "extra": []
-      },
-      {
-        "id": "under-20",
-        "expected_action": "amplify",
-        "got_action": "pass_through",
-        "score": 100,
-        "missing": [
-          "MISSING_GOAL"
-        ],
-        "extra": []
+        "extra": [
+          "BROAD_REQUEST"
+        ]
       },
       {
         "id": "conflict-01",
         "expected_action": "amplify",
         "got_action": "amplify",
-        "score": 55,
+        "score": 65,
         "missing": [],
         "extra": [
-          "MISSING_CONSTRAINTS",
           "MISSING_OUTPUT_FORMAT"
         ]
       },
@@ -221,10 +151,19 @@
         "id": "conflict-02",
         "expected_action": "light_polish",
         "got_action": "amplify",
+        "score": 65,
+        "missing": [],
+        "extra": [
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "conflict-03",
+        "expected_action": "amplify",
+        "got_action": "amplify",
         "score": 55,
         "missing": [],
         "extra": [
-          "MISSING_CONSTRAINTS",
           "MISSING_OUTPUT_FORMAT"
         ]
       },
@@ -232,22 +171,20 @@
         "id": "conflict-04",
         "expected_action": "light_polish",
         "got_action": "amplify",
-        "score": 55,
+        "score": 65,
         "missing": [],
         "extra": [
-          "MISSING_AUDIENCE_OR_CONTEXT",
-          "MISSING_CONSTRAINTS"
+          "MISSING_AUDIENCE_OR_CONTEXT"
         ]
       },
       {
         "id": "conflict-05",
         "expected_action": "light_polish",
         "got_action": "amplify",
-        "score": 30,
+        "score": 40,
         "missing": [],
         "extra": [
-          "MISSING_GOAL",
-          "MISSING_OUTPUT_FORMAT"
+          "MISSING_GOAL"
         ]
       },
       {
@@ -264,11 +201,9 @@
       {
         "id": "conflict-07",
         "expected_action": "light_polish",
-        "got_action": "pass_through",
-        "score": 90,
-        "missing": [
-          "CONFLICTING_INSTRUCTIONS"
-        ],
+        "got_action": "amplify",
+        "score": 65,
+        "missing": [],
         "extra": [
           "MISSING_VERIFICATION"
         ]
@@ -277,21 +212,18 @@
         "id": "conflict-08",
         "expected_action": "light_polish",
         "got_action": "amplify",
-        "score": 45,
+        "score": 55,
         "missing": [],
         "extra": [
-          "MISSING_CONSTRAINTS",
           "MISSING_VERIFICATION"
         ]
       },
       {
         "id": "conflict-09",
         "expected_action": "light_polish",
-        "got_action": "pass_through",
-        "score": 90,
-        "missing": [
-          "CONFLICTING_INSTRUCTIONS"
-        ],
+        "got_action": "amplify",
+        "score": 65,
+        "missing": [],
         "extra": [
           "MISSING_AUDIENCE_OR_CONTEXT"
         ]
@@ -309,33 +241,204 @@
       {
         "id": "conflict-11",
         "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 55,
+        "missing": [],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT",
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "conflict-12",
+        "expected_action": "amplify",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [
+          "MISSING_GOAL"
+        ],
+        "extra": []
+      }
+    ]
+  },
+  "heldout_suite": {
+    "file": "benchmarks/heldout_suite.json",
+    "sha256": "517e5f77ebcf82527ba052ca9a3bc80d51141610d2fd71d0432521435cf1ff65",
+    "frozen": "2026-12-12",
+    "labeling": "Twenty fresh prompts written and labeled by Korg (AI assistant) on 2026-12-12, before any 1.1 analyzer change, using the gap definitions in README.md (including the new BROAD_REQUEST gap, defined as: a short request that names a topic or deliverable but nothing that narrows it). The analyzer was NOT tuned against these cases and this file is not edited after it was frozen; benchmarks/results.json records its SHA-256. The labeler knew which weaknesses were being fixed, so this is a cleaner check than the 52-case suite, not an independent benchmark."
+  },
+  "heldout_accuracy": {
+    "cases": 20,
+    "action_accuracy": 0.65,
+    "action_correct": 13,
+    "pass_vs_intervene_accuracy": 0.85,
+    "pass_vs_intervene_correct": 17,
+    "false_nags_on_clear_prompts": 2,
+    "missed_interventions": 1,
+    "gap_precision": 0.4815,
+    "gap_recall": 0.6842,
+    "gap_f1": 0.5652,
+    "gap_true_positives": 13,
+    "gap_false_positives": 14,
+    "gap_false_negatives": 6,
+    "exact_gap_set_matches": 8,
+    "per_category": {
+      "clear": {
+        "cases": 9,
+        "action_correct": 7,
+        "pass_vs_intervene_correct": 7
+      },
+      "underspecified": {
+        "cases": 7,
+        "action_correct": 6,
+        "pass_vs_intervene_correct": 7
+      },
+      "contradictory": {
+        "cases": 4,
+        "action_correct": 0,
+        "pass_vs_intervene_correct": 3
+      }
+    },
+    "plain_mode_changed_prompts": 12,
+    "plain_mode_mean_words_added": 18.4,
+    "plain_mode_max_words_added": 40,
+    "disagreements": [
+      {
+        "id": "held-02",
+        "expected_action": "pass_through",
+        "got_action": "light_polish",
+        "score": 85,
+        "missing": [],
+        "extra": [
+          "VAGUE_VERBS_OR_QUANTIFIERS"
+        ]
+      },
+      {
+        "id": "held-06",
+        "expected_action": "pass_through",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT"
+        ]
+      },
+      {
+        "id": "held-08",
+        "expected_action": "pass_through",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS"
+        ]
+      },
+      {
+        "id": "held-09",
+        "expected_action": "pass_through",
         "got_action": "light_polish",
         "score": 80,
-        "missing": [
-          "CONFLICTING_INSTRUCTIONS"
-        ],
+        "missing": [],
         "extra": [
           "MISSING_OUTPUT_FORMAT",
           "MISSING_VERIFICATION"
         ]
       },
       {
-        "id": "conflict-12",
+        "id": "held-10",
         "expected_action": "amplify",
         "got_action": "amplify",
         "score": 65,
         "missing": [
+          "MISSING_AUDIENCE_OR_CONTEXT"
+        ],
+        "extra": []
+      },
+      {
+        "id": "held-12",
+        "expected_action": "amplify",
+        "got_action": "light_polish",
+        "score": 75,
+        "missing": [
           "MISSING_GOAL"
         ],
         "extra": [
-          "CONFLICTING_INSTRUCTIONS"
+          "BROAD_REQUEST"
         ]
+      },
+      {
+        "id": "held-15",
+        "expected_action": "light_polish",
+        "got_action": "light_polish",
+        "score": 70,
+        "missing": [
+          "VAGUE_VERBS_OR_QUANTIFIERS"
+        ],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_OUTPUT_FORMAT"
+        ]
+      },
+      {
+        "id": "held-16",
+        "expected_action": "light_polish",
+        "got_action": "light_polish",
+        "score": 80,
+        "missing": [
+          "MISSING_OUTPUT_FORMAT"
+        ],
+        "extra": []
+      },
+      {
+        "id": "held-17",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 65,
+        "missing": [],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT"
+        ]
+      },
+      {
+        "id": "held-18",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 55,
+        "missing": [],
+        "extra": [
+          "MISSING_CONSTRAINTS",
+          "MISSING_VERIFICATION"
+        ]
+      },
+      {
+        "id": "held-19",
+        "expected_action": "light_polish",
+        "got_action": "amplify",
+        "score": 65,
+        "missing": [
+          "CONFLICTING_INSTRUCTIONS"
+        ],
+        "extra": [
+          "MISSING_AUDIENCE_OR_CONTEXT",
+          "MISSING_OUTPUT_FORMAT",
+          "VAGUE_VERBS_OR_QUANTIFIERS"
+        ]
+      },
+      {
+        "id": "held-20",
+        "expected_action": "amplify",
+        "got_action": "pass_through",
+        "score": 90,
+        "missing": [
+          "CONFLICTING_INSTRUCTIONS"
+        ],
+        "extra": []
       }
     ]
   },
   "python_rust_parity": {
-    "compared": 208,
-    "identical": 208
+    "compared": 288,
+    "identical": 288
   },
   "throughput": {
     "python": {
@@ -343,19 +446,19 @@
       "prompts": 52,
       "iterations": 200,
       "analyses": 10400,
-      "seconds": 0.43882,
-      "analyses_per_sec": 23699.9,
-      "us_per_analysis": 42.19
+      "seconds": 0.523517,
+      "analyses_per_sec": 19865.6,
+      "us_per_analysis": 50.34
     },
     "rust": {
       "engine": "rust",
       "prompts": 52,
       "iterations": 200,
       "analyses": 10400,
-      "seconds": 0.105164,
-      "analyses_per_sec": 98893.4,
-      "us_per_analysis": 10.11
+      "seconds": 0.112932,
+      "analyses_per_sec": 92091,
+      "us_per_analysis": 10.86
     },
-    "rust_speedup": 4.2
+    "rust_speedup": 4.6
   }
 }

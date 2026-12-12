@@ -18,11 +18,24 @@ from .helpers import ROOT, require_rust, start_rust_server, temp_store
 
 FORMATS = list(analyzer.FORMATS) + ["unknown"]
 
+# Hand-picked edge cases for the 1.1 rules (numbers, negation windows, topic-only asks, broad asks).
+EDGE_PROMPTS = [
+    "Tell me about AI", "Help me with marketing", "Give me a workout plan", "Explain quantum computing",
+    "Convert 72F to Celsius", "Write a function in Python with no code comments",
+    "Write a short story, at least 5000 words, about a lighthouse keeper.", "Brief summary, 10 pages.",
+    "One-sentence explanation in 2,000 words", "Don't write any code; implement it in Rust",
+    "can't use code but write a script", "no code", "code", "5000", "5,000,000,000,000 words short",
+    "Tell me about AI in 3 bullet points", "Help me write a cover letter", "Do the thing we talked about",
+]
+
 
 def corpus(seed: int = 20261212, size: int = 1500) -> list[dict]:
     """Eval-suite prompts plus seeded random prompts built from every lexicon list and tricky characters."""
-    with open(f"{ROOT}/benchmarks/eval_suite.json", encoding="utf-8") as handle:
-        prompts = [c["prompt"] for c in json.load(handle)["cases"]]
+    prompts = []
+    for suite in ("eval_suite.json", "heldout_suite.json"):
+        with open(f"{ROOT}/benchmarks/{suite}", encoding="utf-8") as handle:
+            prompts += [c["prompt"] for c in json.load(handle)["cases"]]
+    prompts += EDGE_PROMPTS
     rng = random.Random(seed)
     pool = []
     for key, value in LEX.items():
@@ -30,9 +43,16 @@ def corpus(seed: int = 20261212, size: int = 1500) -> list[dict]:
             pool += value
     for rule in LEX["conflicts"]:
         for k in ("a_tokens", "a_phrases", "b_tokens", "b_phrases"):
-            pool += rule[k]
+            pool += rule.get(k, [])
+        for side in ("a", "b"):
+            spec = rule.get(f"{side}_negated")
+            if spec:
+                pool += spec["negators"] + spec["targets"] + spec["not_followed_by"]
+            pool += [f"{n} {unit}" for unit, n in rule.get(f"{side}_lengths", [])]
+    pool += LEX["topic_only_phrases"]
     pool += ["Ünïcode", "naïve", "🚀", "{{slot}}", "\t", "\r\n", "\n", "?", "...", "--", "<tag>", "&", "42",
-             "don't", "can't", "5000", "x" * 30, '"quoted"', "\u00a0", "\u2028"]
+             "don't", "can't", "5000", "x" * 30, '"quoted"', "\u00a0", "\u2028", "3,000", "10-page", "1,000,000",
+             "12,34", "99999999999", "R2", "72F", "0", ",5", "-"]
     for _ in range(size):
         n = rng.randint(0, 25)
         words = [rng.choice(pool) for _ in range(n)]

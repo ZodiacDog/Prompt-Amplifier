@@ -1,0 +1,183 @@
+{
+  "name": "Prompt Amplifier held-out edge cases",
+  "version": 1,
+  "frozen": "2026-12-12",
+  "labeling": "Twenty fresh prompts written and labeled by Korg (AI assistant) on 2026-12-12, before any 1.1 analyzer change, using the gap definitions in README.md (including the new BROAD_REQUEST gap, defined as: a short request that names a topic or deliverable but nothing that narrows it). The analyzer was NOT tuned against these cases and this file is not edited after it was frozen; benchmarks/results.json records its SHA-256. The labeler knew which weaknesses were being fixed, so this is a cleaner check than the 52-case suite, not an independent benchmark.",
+  "categories": {
+    "clear": "should pass through untouched",
+    "underspecified": "missing goal, scope, audience, format, constraints or verification",
+    "contradictory": "instructions that cannot both be followed"
+  },
+  "cases": [
+    {
+      "id": "held-01",
+      "category": "clear",
+      "prompt": "How many tablespoons are in a cup?",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-02",
+      "category": "clear",
+      "prompt": "Translate 'good morning, neighbor' into French and German.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-03",
+      "category": "clear",
+      "prompt": "Write a 4-line rhyming poem for my daughter's 10th birthday card, gentle and funny, no more than 40 words.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-04",
+      "category": "clear",
+      "prompt": "Write a Bash script that deletes .tmp files older than 7 days in /var/cache/app. Print each file before deleting it and include a --dry-run flag so I can test it safely first.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-05",
+      "category": "clear",
+      "prompt": "What's the difference between a crocodile and an alligator?",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-06",
+      "category": "clear",
+      "prompt": "Summarize the meeting notes below in 5 bullet points for the farm crew, listing every action item with its owner.\n\nNotes:\nFence on the north pasture needs repair (Dale). Order 40 bags of feed by Friday (Amy).",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-07",
+      "category": "clear",
+      "prompt": "Explain compound interest to a high school student in 3 short paragraphs with one worked example using $1,000 at 5%.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-08",
+      "category": "clear",
+      "prompt": "List the planets of the solar system in order from the Sun.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-09",
+      "category": "clear",
+      "prompt": "Explain in plain language, with no code samples, how a hash map works to a new product manager.",
+      "expect_action": "pass_through",
+      "expect_gaps": []
+    },
+    {
+      "id": "held-10",
+      "category": "underspecified",
+      "prompt": "Help me with my resume",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_AUDIENCE_OR_CONTEXT"
+      ]
+    },
+    {
+      "id": "held-11",
+      "category": "underspecified",
+      "prompt": "Tell me about the stock market",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL"
+      ]
+    },
+    {
+      "id": "held-12",
+      "category": "underspecified",
+      "prompt": "Write a speech",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "MISSING_GOAL",
+        "MISSING_AUDIENCE_OR_CONTEXT"
+      ]
+    },
+    {
+      "id": "held-13",
+      "category": "underspecified",
+      "prompt": "Describe photosynthesis",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_AUDIENCE_OR_CONTEXT",
+        "BROAD_REQUEST"
+      ]
+    },
+    {
+      "id": "held-14",
+      "category": "underspecified",
+      "prompt": "Plan a trip",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_AUDIENCE_OR_CONTEXT",
+        "BROAD_REQUEST"
+      ]
+    },
+    {
+      "id": "held-15",
+      "category": "underspecified",
+      "prompt": "Clean up this code so it's more readable",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "VAGUE_VERBS_OR_QUANTIFIERS",
+        "MISSING_VERIFICATION"
+      ]
+    },
+    {
+      "id": "held-16",
+      "category": "underspecified",
+      "prompt": "Analyze this spreadsheet of farm expenses and find where we can save money",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "MISSING_VERIFICATION",
+        "MISSING_OUTPUT_FORMAT",
+        "MISSING_CONSTRAINTS"
+      ]
+    },
+    {
+      "id": "held-17",
+      "category": "contradictory",
+      "prompt": "Write a brief summary of this book in at least 3,000 words.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "held-18",
+      "category": "contradictory",
+      "prompt": "Give me a one-paragraph answer that covers every detail of the US tax code.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "held-19",
+      "category": "contradictory",
+      "prompt": "Reply in English only, but write the whole thing in Spanish.",
+      "expect_action": "light_polish",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS"
+      ]
+    },
+    {
+      "id": "held-20",
+      "category": "contradictory",
+      "prompt": "Don't use any code, but show me the exact Python to parse this CSV.",
+      "expect_action": "amplify",
+      "expect_gaps": [
+        "CONFLICTING_INSTRUCTIONS",
+        "MISSING_VERIFICATION"
+      ]
+    }
+  ]
+}

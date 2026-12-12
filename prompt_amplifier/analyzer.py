@@ -12,11 +12,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 from typing import Any
 
 from . import policy
 
-VERSION = "1.0.0"
+VERSION = "1.1.0"
 _DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 FORMATS = ("plain", "markdown", "xml", "scrawl")
 _WS = " \t\n\r\x0b\x0c"
@@ -33,9 +34,11 @@ GAP_BY_ID = {g["id"]: g for g in LEX["gaps"]}
 _SETS = {key: frozenset(LEX[key]) for key in (
     "question_starters", "action_verbs", "stopwords", "generic_nouns", "format_markers",
     "code_format_markers", "constraint_tokens", "audience_tokens", "verification_tokens",
-    "vague_tokens", "measure_tokens")}
+    "vague_tokens", "measure_tokens", "weak_verbs", "deictic_tokens")}
 _CONTENT_EXCLUDE = _SETS["stopwords"] | _SETS["action_verbs"] | _SETS["generic_nouns"] | _SETS["vague_tokens"]
 _CATEGORIES = [(c["name"], frozenset(c["tokens"])) for c in LEX["categories"]]
+_STRONG_VERBS = _SETS["action_verbs"] - _SETS["weak_verbs"]
+GAP_COUNT = len(LEX["gaps"])
 
 
 def tokenize(text: str) -> list[str]:
@@ -80,14 +83,70 @@ def _display(phrase: str) -> str:
     return phrase.replace("n t ", "n't ")
 
 
-def _first_match(tokens: list[str], joined: str, words: list[str], phrases: list[str]) -> str | None:
-    token_set = set(tokens)
-    for word in words:
-        if word in token_set:
+# A number not glued to a preceding ASCII letter/digit, with optional thousands commas, then optional
+# spaces/hyphens and an ASCII word. rust/src/analyzer.rs implements the same scan by hand.
+_DIGIT_RE = re.compile(r"[0-9]")
+_NUMBER_RE = re.compile(r"(?<![A-Za-z0-9])([0-9](?:[0-9]|,(?=[0-9]))*)[ \-]*([A-Za-z]*)")
+
+
+def numbers_with_units(text: str) -> list[tuple[str, int, str]]:
+    """Every number written in the text (digits, optional thousands commas) with the ASCII word
+    right after it, lower-cased: "at least 3,000 words" -> ("3,000", 3000, "words"), "10-page" ->
+    ("10", 10, "page"). Numbers glued to a preceding letter or digit ("R2", "x86") are skipped."""
+    out: list[tuple[str, int, str]] = []
+    for m in _NUMBER_RE.finditer(text):
+        raw = m.group(1)
+        digits = raw.replace(",", "")
+        out.append((raw, int(digits) if len(digits) <= 9 else 1_000_000_000, m.group(2).lower()))
+    return out
+
+
+def _negated(tokens: list[str], spec: dict[str, Any]) -> str | None:
+    """A target word (e.g. "code") with a negator up to "window" tokens before it ("without writing
+    any code", "don't use code"), unless the target is followed by a word that turns it into a
+    modifier ("no code comments" is about comments, not about code)."""
+    negators, targets, blockers, window = spec["negators"], spec["targets"], spec["not_followed_by"], spec["window"]
+    for j, tok in enumerate(tokens):
+        if tok not in targets or (j + 1 < len(tokens) and tokens[j + 1] in blockers):
+            continue
+        for i in range(max(0, j - window), j):
+            if tokens[i] in negators:
+                start = i - 1 if tokens[i] == "t" and i > 0 else i
+                return _display(" ".join(tokens[start: j + 1]))
+    return None
+
+
+def _compile_side(rule: dict[str, Any], side: str) -> dict[str, Any]:
+    spec = rule.get(f"{side}_negated")
+    return {
+        "tokens": rule.get(f"{side}_tokens", []),
+        "phrases": [(f" {p} ", _display(p)) for p in rule.get(f"{side}_phrases", [])],
+        "negated": None if spec is None else {
+            "negators": frozenset(spec["negators"]), "targets": frozenset(spec["targets"]),
+            "not_followed_by": frozenset(spec["not_followed_by"]), "window": spec["window"]},
+        "lengths": [(unit, minimum) for unit, minimum in rule.get(f"{side}_lengths", [])],
+    }
+
+
+_CONFLICTS = [(_compile_side(r, "a"), _compile_side(r, "b")) for r in LEX["conflicts"]]
+
+
+def _first_match(f: "Features", side: dict[str, Any]) -> str | None:
+    """The first thing in the prompt that matches one side of a conflict rule, for display."""
+    for word in side["tokens"]:
+        if word in f.set:
             return word
-    for phrase in phrases:
-        if f" {phrase} " in joined:
-            return _display(phrase)
+    for padded, shown in side["phrases"]:
+        if padded in f.joined:
+            return shown
+    if side["negated"]:
+        hit = _negated(f.tokens, side["negated"])
+        if hit:
+            return hit
+    for raw, value, unit in f.numbers if side["lengths"] else []:
+        for want, minimum in side["lengths"]:
+            if unit == want and value >= minimum:
+                return f"{raw} {unit}"
     return None
 
 
@@ -96,6 +155,9 @@ class Features:
 
     def __init__(self, text: str) -> None:
         self.tokens = tokenize(text)
+        self.numbers = numbers_with_units(text)
+        # Every ASCII digit belongs to some token, so "a token contains a digit" == "the text has one".
+        self._has_digit = _DIGIT_RE.search(text) is not None
         self.set = set(self.tokens)
         self.joined = " " + " ".join(self.tokens) + " "
         toks = self.tokens
@@ -115,7 +177,8 @@ class Features:
         return any(f" {p} " in self.joined for p in phrases)
 
     def has_digit_token(self) -> bool:
-        return any(t.isdigit() for t in self.tokens)
+        """Any token containing a digit ("5", "72f", "200ms"); computed once per prompt."""
+        return self._has_digit
 
 
 def _detect(text: str) -> tuple[Features, dict[str, dict[str, str]]]:
@@ -124,12 +187,15 @@ def _detect(text: str) -> tuple[Features, dict[str, dict[str, str]]]:
     found: dict[str, dict[str, str]] = {}
     n = len(f.tokens)
     task = f.task
-    if n == 0 or not (f.is_question or f.has_action) or f.content == 0:
+    # A topic-only ask ("Tell me about AI", "Help me with my presentation") names a subject but no
+    # result: only weak verbs, and nothing else (format, number) that says what to produce.
+    topic_only = f.has_phrase(LEX["topic_only_phrases"]) and not (f.set & _STRONG_VERBS)         and not (f.set & _SETS["format_markers"]) and not f.has_digit_token()
+    if n == 0 or not (f.is_question or f.has_action) or f.content == 0 or topic_only:
         found["MISSING_GOAL"] = {}
     pairs = []
-    for rule in LEX["conflicts"]:
-        a = _first_match(f.tokens, f.joined, rule["a_tokens"], rule["a_phrases"])
-        b = _first_match(f.tokens, f.joined, rule["b_tokens"], rule["b_phrases"])
+    for side_a, side_b in _CONFLICTS:
+        a = _first_match(f, side_a)
+        b = _first_match(f, side_b)
         if a and b:
             pairs.append((a, b))
     if pairs:
@@ -144,7 +210,9 @@ def _detect(text: str) -> tuple[Features, dict[str, dict[str, str]]]:
         if task in ("code", "analysis") and not (f.set & _SETS["verification_tokens"]) \
                 and not f.has_phrase(LEX["verification_phrases"]):
             found["MISSING_VERIFICATION"] = {}
-        if n >= LEX["complex_min_tokens"]:
+        # Format and limits shape a result; with no result named yet they are noise.
+        # Transformations (translate, convert, proofread) take their shape and length from the input.
+        if n >= LEX["complex_min_tokens"] and "MISSING_GOAL" not in found and task != "transform":
             fmt_words = _SETS["format_markers"] | (_SETS["code_format_markers"] if task == "code" else frozenset())
             if not (f.set & fmt_words):
                 found["MISSING_OUTPUT_FORMAT"] = {}
@@ -154,6 +222,12 @@ def _detect(text: str) -> tuple[Features, dict[str, dict[str, str]]]:
         if task in ("writing", "explain", "planning") and not (f.set & _SETS["audience_tokens"]) \
                 and not f.has_phrase(LEX["audience_phrases"]):
             found["MISSING_AUDIENCE_OR_CONTEXT"] = {}
+        # A short open-ended request with nothing that narrows it ("Explain quantum computing",
+        # "Give me a workout plan"): no number, format, limit, audience or reference to given text.
+        if task in LEX["broad_tasks"] and "MISSING_GOAL" not in found and n < LEX["complex_min_tokens"]                 and not f.has_digit_token() and not (f.set & _SETS["format_markers"])                 and not (f.set & _SETS["constraint_tokens"]) and not f.has_phrase(LEX["constraint_phrases"])                 and not (f.set & _SETS["audience_tokens"]) and not f.has_phrase(LEX["audience_phrases"])                 and not (f.set & _SETS["deictic_tokens"]):
+            topic = " ".join(t for t in f.tokens if t not in _CONTENT_EXCLUDE)
+            if topic:
+                found["BROAD_REQUEST"] = {"topic": topic}
     return f, found
 
 
@@ -220,7 +294,7 @@ def analyze(prompt: str, fmt: str = "plain", answers: dict[str, str] | None = No
     text = normalize_newlines(prompt if isinstance(prompt, str) else str(prompt))
     answers = {k: ascii_trim(v) for k, v in (answers or {}).items() if isinstance(k, str) and isinstance(v, str)}
     features, found = _detect(text)
-    flags = [GAP_BY_ID[i]["code"] in found for i in range(1, 8)]
+    flags = [GAP_BY_ID[i]["code"] in found for i in range(1, GAP_COUNT + 1)]
     clarity = policy.score(flags)
     action = policy.action_for(clarity)
     ordered, top_sev = policy.classify(flags)
@@ -237,7 +311,7 @@ def analyze(prompt: str, fmt: str = "plain", answers: dict[str, str] | None = No
             "code": g["code"], "id": gid, "severity": g["severity"], "weight": g["weight"],
             "title": g["title"], "why": _fill(g["why"], subs), "question": _fill(g["question"], subs),
             "fix": f"{g['plain_label']}: {fix_value}", "placeholder": fix_value,
-            "evidence": subs.get("word") or subs.get("pairs") or "",
+            "evidence": subs.get("word") or subs.get("pairs") or subs.get("topic") or "",
         })
     shown = gaps if show else []
     questions = [{"code": g["code"], "question": g["question"], "answer": answers.get(g["code"], "")}

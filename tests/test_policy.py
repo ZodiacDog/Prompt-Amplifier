@@ -18,7 +18,7 @@ class PolicyTests(unittest.TestCase):
                          (policy.PASS_MIN, policy.LIGHT_MIN))
 
     def test_score_bounds_for_every_combination(self):
-        for flags in itertools.product((False, True), repeat=7):
+        for flags in itertools.product((False, True), repeat=policy.GAP_COUNT):
             s = policy.score(flags)
             self.assertTrue(0 <= s <= 100)
             self.assertEqual(s, max(0, 100 - sum(w for f, w in zip(flags, policy.WEIGHTS) if f)))
@@ -27,11 +27,14 @@ class PolicyTests(unittest.TestCase):
         self.assertEqual([policy.action_for(s) for s in (100, 90, 89, 70, 69, 0)], [1, 1, 2, 2, 3, 3])
 
     def test_classify(self):
-        self.assertEqual(policy.classify([False, True, False, True, False, False, True]), ([2, 4, 7], 3))
-        self.assertEqual(policy.classify([False] * 7), ([], 0))
+        self.assertEqual(policy.classify([False, True, False, True, False, False, True, False]), ([2, 4, 7], 3))
+        self.assertEqual(policy.classify([False] * 8), ([], 0))
+        # BROAD_REQUEST (id 8) is medium severity and last in priority
+        self.assertEqual(policy.classify([False] * 6 + [True, True]), ([7, 8], 2))
+        self.assertEqual(policy.score([False] * 6 + [True, True]), 75)
 
     def test_coach_zero_nag(self):
-        for n in range(8):
+        for n in range(policy.GAP_COUNT + 1):
             self.assertEqual(policy.coach(policy.PASS_THROUGH, n, True), (0, 0))
             self.assertLessEqual(policy.coach(policy.AMPLIFY, n, False)[0], min(n, 3))
         self.assertEqual(policy.coach(policy.LIGHT_POLISH, 5, True), (2, 1))

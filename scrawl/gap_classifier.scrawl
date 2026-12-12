@@ -1,9 +1,9 @@
 # ═══════════════════════════════════════════════════════════════
-# Prompt Amplifier 1.0 · gap_classifier.scrawl - gap priority order and top severity · SCRAWL (ROSETTA v1.4.0)
+# Prompt Amplifier 1.1 · gap_classifier.scrawl - gap priority order and top severity · SCRAWL (ROSETTA v1.4.0)
 #
-# Inputs R1..R7 = 1 when a gap is present (ids in priority order, see
-# intent_scorer.scrawl). Severity: ids 1-2 high (3), ids 3-4 medium
-# (2), ids 5-7 low (1).
+# Inputs R1..R8 = 1 when a gap is present (ids in priority order, see
+# intent_scorer.scrawl). Severity: ids 1-2 high (3), ids 3-4 and 8
+# medium (2), ids 5-7 low (1).
 # yields the id of every present gap, highest priority first, then
 # R20 = the highest severity present (0 when there are no gaps).
 # The host takes the first yield as the top gap.
@@ -22,7 +22,7 @@
 # https://github.com/ZodiacDog/Prompt-Amplifier
 # ═══════════════════════════════════════════════════════════════
 
-# @policy inputs=R1,R2,R3,R4,R5,R6,R7 output=yields
+# @policy inputs=R1,R2,R3,R4,R5,R6,R7,R8 output=yields
 
 # @inputs-begin
 R9 = state.compare_and_swap(R2, expected=0, new=1)
@@ -72,11 +72,18 @@ R9 = state.compare_and_swap(R17, expected=0, new=7)
 yield R17
 c7_done:
 
+if R8: goto c8 else: goto c8_done
+c8:
+R9 = state.compare_and_swap(R18, expected=0, new=8)
+yield R18
+c8_done:
+
 # highest severity
 if R1: goto high
 if R2: goto high
 if R3: goto medium
 if R4: goto medium
+if R8: goto medium
 if R5: goto low
 if R6: goto low
 if R7: goto low else: goto none

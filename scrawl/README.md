@@ -7,9 +7,9 @@ detected gaps run here.
 
 | Program | Inputs | Yields | Input combinations checked |
 |---------|--------|--------|---------------------------:|
-| `intent_scorer.scrawl` | R1..R7 = gap present (0/1) | clarity score, action | 128 |
-| `gap_classifier.scrawl` | R1..R7 = gap present (0/1) | present gap ids in priority order, top severity | 128 |
-| `coach_policy.scrawl` | action, gap count, high-severity flag | question budget, show gap cards | 80 |
+| `intent_scorer.scrawl` | R1..R8 = gap present (0/1) | clarity score, action | 256 |
+| `gap_classifier.scrawl` | R1..R8 = gap present (0/1) | present gap ids in priority order, top severity | 256 |
+| `coach_policy.scrawl` | action, gap count (0-8), high-severity flag | question budget, show gap cards | 90 |
 | `format_selector.scrawl` | requested format, action | format id, amplification mode | 35 |
 
 SCRAWL has no immediate load or subtract, so inputs are set with compare-and-swap lines between
@@ -22,9 +22,10 @@ python3 scrawl/check_scrawl.py --rust rust/target/release/prompt-amp-rs
 ```
 
 The checker runs `rosetta check` (no notes allowed), compiles each program to `frames/<name>.syn`,
-decompiles and recompiles it (bytes must match), then runs all 371 input combinations on the VM
-and compares the yields with Python and with `prompt-amp-rs policy-table`. On this release all
-371 agree.
+decompiles and recompiles it (bytes must match), then runs all 637 input combinations on the VM
+and compares the yields with Python and with `prompt-amp-rs policy-table`. On this release (1.1.0)
+all 637 agree. Gap 8 (BROAD_REQUEST) was added in 1.1.0: weight 15, medium severity, last in
+priority.
 
 The analyzer's `--format scrawl` output is also a SCRAWL program (an intent frame that yields
 `[score, action, gap count]`); `tests/test_analyzer.py` compiles and runs those on rosetta too.
