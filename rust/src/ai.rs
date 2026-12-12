@@ -41,8 +41,7 @@ pub fn build_request(prompt: &str, analysis: &Json, model: &str) -> Json {
 
 fn decode_chunked(mut body: &[u8]) -> Vec<u8> {
     let mut out = Vec::new();
-    loop {
-        let Some(pos) = body.windows(2).position(|w| w == b"\r\n") else { break };
+    while let Some(pos) = body.windows(2).position(|w| w == b"\r\n") {
         let size_txt = String::from_utf8_lossy(&body[..pos]);
         let size = usize::from_str_radix(size_txt.split(';').next().unwrap_or("").trim(), 16).unwrap_or(0);
         if size == 0 || pos + 2 + size > body.len() {
