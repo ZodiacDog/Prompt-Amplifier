@@ -40,13 +40,15 @@ policy in SCRAWL. One shared data file and one test suite keep them in step.
      a token, a phrase, a negation window (a negator such as "no"/"without"/"don't" up to 3 tokens
      before a target such as "code", unless the target is followed by a modifier such as
      "comments"), or a long length (a number of at least N words/pages/paragraphs/sentences).
-   - `VAGUE_VERBS_OR_QUANTIFIERS`: a vague word with no number and no measurable target word.
+   - `VAGUE_VERBS_OR_QUANTIFIERS`: a vague word with no number and no measurable target word. Greetings such as "good morning"
+     in text being translated, converted or proofread are not vague.
    - For everything except questions:
      `MISSING_VERIFICATION` (code and analysis tasks only),
      `MISSING_OUTPUT_FORMAT` and `MISSING_CONSTRAINTS` (only when there are at least
      `complex_min_tokens` = 6 tokens, the goal is not missing, and the task is not a
      transformation), `MISSING_AUDIENCE_OR_CONTEXT` (writing, explaining, planning), and
-     `BROAD_REQUEST` (an explain/writing/planning/analysis request under 6 tokens with a goal but no
+     `BROAD_REQUEST` (an explain/writing/planning/analysis request, or an unbounded ask such as
+     "Tell me everything about history", under 6 tokens with a goal but no
      digit, format, constraint, audience or deictic word such as "this"/"my"; the leftover content
      words are shown as the topic).
 4. **Policy** (`policy.py` / `policy.rs` / SCRAWL):

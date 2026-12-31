@@ -1171,6 +1171,18 @@ window.PA_DATA = {
    "assist with",
    "assist me with"
   ],
+  "unbounded_ask_phrases": [
+   "tell me everything about",
+   "tell me all about",
+   "give me everything about"
+  ],
+  "greeting_followers": [
+   "morning",
+   "afternoon",
+   "evening",
+   "night",
+   "day"
+  ],
   "broad_tasks": [
    "explain",
    "writing",

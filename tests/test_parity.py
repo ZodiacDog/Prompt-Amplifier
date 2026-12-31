@@ -20,6 +20,8 @@ FORMATS = list(analyzer.FORMATS) + ["unknown"]
 
 # Hand-picked edge cases for the 1.1 rules (numbers, negation windows, topic-only asks, broad asks).
 EDGE_PROMPTS = [
+    "Tell me everything about history.", "Tell me all about astronomy", "Give me everything about volcanoes",
+    "Translate 'Good morning, how are you?' into Spanish.", "Translate good morning and make it interesting into French.",
     "Tell me about AI", "Help me with marketing", "Give me a workout plan", "Explain quantum computing",
     "Convert 72F to Celsius", "Write a function in Python with no code comments",
     "Write a short story, at least 5000 words, about a lighthouse keeper.", "Brief summary, 10 pages.",

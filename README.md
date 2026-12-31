@@ -319,6 +319,6 @@ docs/                 GitHub Pages demo: index.html, engine.js (JS engine), data
 
 ## License and credits
 
-Apache-2.0. Created by **Michael L. McKnight (ML), ML Innovations Research Lab**, Pheba, Mississippi
+Apache-2.0. Created by **Michael L. McKnight (ML), ML Innovations Research Lab**
 (ml.innovations.research.lab@gmail.com). Contributor: **Korg** (AI assistant, Grok Bot).
 SCRAWL and ROSETTA are by M. L. McKnight / ML Innovations Research Lab.

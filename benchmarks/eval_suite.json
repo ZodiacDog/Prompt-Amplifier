@@ -102,7 +102,7 @@
     {
       "id": "clear-14",
       "category": "clear",
-      "prompt": "Give me 5 name ideas for a bakery in Pheba, Mississippi, each under 3 words.",
+      "prompt": "Give me 5 name ideas for a bakery, each under 3 words.",
       "expect_action": "pass_through",
       "expect_gaps": []
     },

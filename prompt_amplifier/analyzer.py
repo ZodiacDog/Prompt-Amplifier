@@ -203,7 +203,15 @@ def _detect(text: str) -> tuple[Features, dict[str, dict[str, str]]]:
             "pairs": "; ".join(f'pick "{a}" or "{b}"' for a, b in pairs),
             "both": "; ".join(f'"{a}" and "{b}"' for a, b in pairs),
         }
-    vague = next((t for t in f.tokens if t in _SETS["vague_tokens"]), None)
+    # "good" in a greeting ("good morning") is part of the text, not vague wording, when the
+    # prompt translates, converts, or proofreads that text (task "transform").
+    vague = None
+    for i, t in enumerate(f.tokens):
+        if t in _SETS["vague_tokens"] and not (
+                t == "good" and task == "transform" and i + 1 < len(f.tokens)
+                and f.tokens[i + 1] in LEX["greeting_followers"]):
+            vague = t
+            break
     if vague and not f.has_digit_token() and not (f.set & _SETS["measure_tokens"]):
         found["VAGUE_VERBS_OR_QUANTIFIERS"] = {"word": vague}
     if task != "question":
@@ -224,7 +232,9 @@ def _detect(text: str) -> tuple[Features, dict[str, dict[str, str]]]:
             found["MISSING_AUDIENCE_OR_CONTEXT"] = {}
         # A short open-ended request with nothing that narrows it ("Explain quantum computing",
         # "Give me a workout plan"): no number, format, limit, audience or reference to given text.
-        if task in LEX["broad_tasks"] and "MISSING_GOAL" not in found and n < LEX["complex_min_tokens"]                 and not f.has_digit_token() and not (f.set & _SETS["format_markers"])                 and not (f.set & _SETS["constraint_tokens"]) and not f.has_phrase(LEX["constraint_phrases"])                 and not (f.set & _SETS["audience_tokens"]) and not f.has_phrase(LEX["audience_phrases"])                 and not (f.set & _SETS["deictic_tokens"]):
+        # Unbounded asks such as "Tell me everything about history" are broad whatever the task.
+        unbounded = f.has_phrase(LEX["unbounded_ask_phrases"])
+        if (task in LEX["broad_tasks"] or unbounded) and "MISSING_GOAL" not in found and n < LEX["complex_min_tokens"]                 and not f.has_digit_token() and not (f.set & _SETS["format_markers"])                 and not (f.set & _SETS["constraint_tokens"]) and not f.has_phrase(LEX["constraint_phrases"])                 and not (f.set & _SETS["audience_tokens"]) and not f.has_phrase(LEX["audience_phrases"])                 and not (f.set & _SETS["deictic_tokens"]):
             topic = " ".join(t for t in f.tokens if t not in _CONTENT_EXCLUDE)
             if topic:
                 found["BROAD_REQUEST"] = {"topic": topic}

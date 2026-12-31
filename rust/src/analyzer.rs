@@ -58,6 +58,8 @@ pub struct Lexicon {
     topic_only_phrases: Vec<String>,
     deictic_tokens: HashSet<String>,
     broad_tasks: Vec<String>,
+    unbounded_ask_phrases: Vec<String>,
+    greeting_followers: HashSet<String>,
     content_exclude: HashSet<String>,
     categories: Vec<(String, HashSet<String>)>,
     format_markers: HashSet<String>,
@@ -177,6 +179,8 @@ pub fn lexicon() -> &'static Lexicon {
             topic_only_phrases: padded_of(&v, "topic_only_phrases"),
             deictic_tokens: set_of(&v, "deictic_tokens"),
             broad_tasks: list_of(&v, "broad_tasks"),
+            unbounded_ask_phrases: padded_of(&v, "unbounded_ask_phrases"),
+            greeting_followers: set_of(&v, "greeting_followers"),
             content_exclude: exclude,
             categories,
             format_markers: set_of(&v, "format_markers"),
@@ -391,7 +395,14 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
             vec![("pairs".into(), p.join("; ")), ("both".into(), both.join("; "))],
         ));
     }
-    if let Some(word) = f.tokens.iter().find(|t| lex.vague_tokens.contains(*t)) {
+    // "good" in a greeting is part of the text being transformed, not vague wording.
+    let vague = f.tokens.iter().enumerate().find(|(i, t)| {
+        let greeting = t.as_str() == "good"
+            && f.task == "transform"
+            && f.tokens.get(i + 1).map(|next| lex.greeting_followers.contains(next)).unwrap_or(false);
+        lex.vague_tokens.contains(*t) && !greeting
+    });
+    if let Some((_, word)) = vague {
         if !f.has_digit_token() && !f.any_in(&lex.measure_tokens) {
             found.push(("VAGUE_VERBS_OR_QUANTIFIERS".into(), vec![("word".into(), word.clone())]));
         }
@@ -423,7 +434,9 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
         }
         // A short open-ended request with nothing that narrows it ("Explain quantum computing",
         // "Give me a workout plan"): no number, format, limit, audience or reference to given text.
-        if lex.broad_tasks.iter().any(|t| t == task)
+        // Unbounded asks such as "Tell me everything about history" are broad whatever the task.
+        let unbounded = f.has_phrase(&lex.unbounded_ask_phrases);
+        if (lex.broad_tasks.iter().any(|t| t == task) || unbounded)
             && !goal_missing
             && count < lex.complex_min_tokens
             && !f.has_digit_token()
@@ -668,6 +681,75 @@ mod tests {
         let a = analyze("Make it better", "plain", &[]);
         assert_eq!(a.get("clarity_score").unwrap().as_i64(), Some(50));
         assert_eq!(codes(&a), vec!["MISSING_GOAL", "VAGUE_VERBS_OR_QUANTIFIERS"]);
+    }
+
+    fn all_codes(a: &Json) -> Vec<String> {
+        let mut result = codes(a);
+        if let Some(suppressed) = a.get("suppressed_gaps").and_then(Json::as_arr) {
+            result.extend(suppressed.iter().filter_map(Json::as_str).map(str::to_string));
+        }
+        result
+    }
+
+    #[test]
+    fn unbounded_asks_are_broad() {
+        for prompt in [
+            "Tell me everything about history.",
+            "Tell me all about astronomy",
+            "Give me everything about volcanoes",
+        ] {
+            let a = analyze(prompt, "plain", &[]);
+            assert!(codes(&a).contains(&"BROAD_REQUEST".to_string()), "{prompt}");
+            assert_ne!(a.get("action").unwrap().as_str(), Some("pass_through"), "{prompt}");
+        }
+        let a = analyze("Tell me everything about history.", "plain", &[]);
+        assert_eq!(a.get("clarity_score").unwrap().as_i64(), Some(85));
+        assert_eq!(evidence(&a, "BROAD_REQUEST").as_deref(), Some("everything history"));
+    }
+
+    #[test]
+    fn narrowed_unbounded_asks_are_not_broad() {
+        for prompt in [
+            "Tell me everything about history in 5 sentences.",
+            "Tell me everything about history as a table.",
+            "Tell me everything about this history.",
+            "Tell me everything about history for beginners.",
+            "What is the capital of France?",
+        ] {
+            let a = analyze(prompt, "plain", &[]);
+            assert!(!all_codes(&a).contains(&"BROAD_REQUEST".to_string()), "{prompt}");
+        }
+    }
+
+    #[test]
+    fn translated_greetings_are_not_vague() {
+        let mut prompts: Vec<String> = ["morning", "afternoon", "evening", "night", "day"]
+            .iter()
+            .map(|greeting| format!("Translate 'Good {greeting}' into French."))
+            .collect();
+        prompts.extend([
+            "Translate 'Good morning, how are you?' into Spanish.".to_string(),
+            "Convert good morning to uppercase.".to_string(),
+            "Proofread Good night".to_string(),
+        ]);
+        for prompt in prompts {
+            let a = analyze(&prompt, "plain", &[]);
+            assert!(!all_codes(&a).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()), "{prompt}");
+            assert_eq!(a.get("action").unwrap().as_str(), Some("pass_through"), "{prompt}");
+        }
+    }
+
+    #[test]
+    fn other_vague_words_are_still_flagged() {
+        for (prompt, word) in [
+            ("Write a good story", "good"),
+            ("Write a good morning", "good"),
+            ("Translate good advice into French.", "good"),
+            ("Translate good morning and make it interesting into French.", "interesting"),
+        ] {
+            let a = analyze(prompt, "plain", &[]);
+            assert_eq!(evidence(&a, "VAGUE_VERBS_OR_QUANTIFIERS").as_deref(), Some(word), "{prompt}");
+        }
     }
 
     #[test]

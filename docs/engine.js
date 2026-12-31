@@ -211,7 +211,8 @@
           both: pairs.map(([a, b]) => '"' + a + '" and "' + b + '"').join("; "),
         };
       }
-      const vague = f.tokens.find((t) => S.vague_tokens.has(t));
+      const vague = f.tokens.find((t, i) => S.vague_tokens.has(t) && !(t === "good" && task === "transform"
+        && i + 1 < f.tokens.length && LEX.greeting_followers.includes(f.tokens[i + 1])));
       if (vague && !f.hasDigit && !intersects(f.set, S.measure_tokens)) found.VAGUE_VERBS_OR_QUANTIFIERS = { word: vague };
       if (task !== "question") {
         if ((task === "code" || task === "analysis") && !intersects(f.set, S.verification_tokens)
@@ -225,7 +226,7 @@
         }
         if ((task === "writing" || task === "explain" || task === "planning") && !intersects(f.set, S.audience_tokens)
           && !f.hasPhrase(LEX.audience_phrases)) found.MISSING_AUDIENCE_OR_CONTEXT = {};
-        if (LEX.broad_tasks.includes(task) && !has(found, "MISSING_GOAL") && n < LEX.complex_min_tokens
+        if ((LEX.broad_tasks.includes(task) || f.hasPhrase(LEX.unbounded_ask_phrases)) && !has(found, "MISSING_GOAL") && n < LEX.complex_min_tokens
           && !f.hasDigit && !intersects(f.set, S.format_markers)
           && !intersects(f.set, S.constraint_tokens) && !f.hasPhrase(LEX.constraint_phrases)
           && !intersects(f.set, S.audience_tokens) && !f.hasPhrase(LEX.audience_phrases)

@@ -9,6 +9,14 @@ All notable changes to Prompt Amplifier are recorded here. Versions follow seman
   gives a one-line error on stderr and exit code 2, instead of a traceback and exit code 1. This
   applies to analyze, amplify and coach with -f/--file, and to library add --file and library import.
   Rust already reported these errors with exit code 2.
+- Short unbounded requests such as "Tell me everything about history." are flagged as too broad
+  instead of scoring 100 and passing through.
+- Transforming text that contains a greeting, such as translating "Good morning", no longer flags the
+  greeting as vague. Other vague wording is still flagged. Both analyzer fixes apply to Python, Rust
+  and the browser demo.
+
+### Privacy
+- Removed personal location details from the notice, README, SCRAWL comments and a benchmark prompt.
 
 ## 1.1.0 (2026-12-12)
 
