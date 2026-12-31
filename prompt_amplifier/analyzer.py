@@ -17,7 +17,7 @@ from typing import Any
 
 from . import policy
 
-VERSION = "1.1.0"
+VERSION = "1.1.1"
 _DATA = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data")
 FORMATS = ("plain", "markdown", "xml", "scrawl")
 _WS = " \t\n\r\x0b\x0c"

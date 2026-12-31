@@ -9,7 +9,7 @@ use crate::policy;
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
-pub const VERSION: &str = "1.1.0";
+pub const VERSION: &str = "1.1.1";
 pub const FORMATS: [&str; 4] = ["plain", "markdown", "xml", "scrawl"];
 const LEXICON_JSON: &str = include_str!("../../prompt_amplifier/data/lexicon.json");
 

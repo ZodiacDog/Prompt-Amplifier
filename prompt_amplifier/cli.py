@@ -17,10 +17,27 @@ from .ai_hook import AIHookError, ai_rewrite
 from .library import CHIPS, SORTS, Library, LibraryError, public, render_template
 
 
+class InputError(Exception):
+    """An input file could not be read; reported as a one-line error with exit code 2."""
+
+
+def _read_file(path: str) -> str:
+    try:
+        with open(path, encoding="utf-8") as handle:
+            return handle.read()
+    except IsADirectoryError:
+        raise InputError(f"{path} is a folder, not a prompt file") from None
+    except FileNotFoundError:
+        raise InputError(f"file not found: {path}") from None
+    except UnicodeDecodeError:
+        raise InputError(f"{path} is not valid UTF-8 text") from None
+    except OSError as exc:
+        raise InputError(f"cannot read {path}: {exc.strerror or exc}") from None
+
+
 def _read_prompt(args: argparse.Namespace) -> str:
     if getattr(args, "file", None):
-        with open(args.file, encoding="utf-8") as handle:
-            return handle.read()
+        return _read_file(args.file)
     if args.text:
         return " ".join(args.text)
     if not sys.stdin.isatty():
@@ -129,8 +146,7 @@ def cmd_library(args: argparse.Namespace) -> int:
     elif op == "add":
         body = args.body
         if args.file:
-            with open(args.file, encoding="utf-8") as handle:
-                body = handle.read()
+            body = _read_file(args.file)
         if body is None:
             if sys.stdin.isatty():
                 raise SystemExit("give --body, --file, or the body on stdin")
@@ -160,8 +176,7 @@ def cmd_library(args: argparse.Namespace) -> int:
         else:
             sys.stdout.write(data)
     elif op == "import":
-        with open(args.path, encoding="utf-8") as handle:
-            content = handle.read()
+        content = _read_file(args.path)
         fmt = args.format or ("markdown" if args.path.lower().endswith((".md", ".markdown")) else "json")
         result = lib.import_data(content, fmt, args.mode)
         _print_json(result) if args.json else print(
@@ -301,7 +316,7 @@ def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
         return args.func(args)
-    except LibraryError as exc:
+    except (LibraryError, InputError) as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 2
     except BrokenPipeError:

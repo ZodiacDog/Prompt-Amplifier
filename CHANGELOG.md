@@ -2,6 +2,14 @@
 
 All notable changes to Prompt Amplifier are recorded here. Versions follow semantic versioning.
 
+## 1.1.1 (2026-12-30)
+
+### Fixed
+- Python CLI: a prompt file that is missing, is not valid UTF-8, is a folder, or cannot be read now
+  gives a one-line error on stderr and exit code 2, instead of a traceback and exit code 1. This
+  applies to analyze, amplify and coach with -f/--file, and to library add --file and library import.
+  Rust already reported these errors with exit code 2.
+
 ## 1.1.0 (2026-12-12)
 
 An engineering and UX once-over of 1.0.0. Created by Michael L. McKnight (ML), ML Innovations

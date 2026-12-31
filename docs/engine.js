@@ -10,7 +10,7 @@
 // tests already hold identical to Rust).
 "use strict";
 (function (root) {
-  const VERSION_FALLBACK = "1.1.0";
+  const VERSION_FALLBACK = "1.1.1";
   const WS = " \t\n\r\x0b\x0c";
   const FORMATS = ["plain", "markdown", "xml", "scrawl"];
 

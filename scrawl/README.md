@@ -23,7 +23,7 @@ python3 scrawl/check_scrawl.py --rust rust/target/release/prompt-amp-rs
 
 The checker runs `rosetta check` (no notes allowed), compiles each program to `frames/<name>.syn`,
 decompiles and recompiles it (bytes must match), then runs all 637 input combinations on the VM
-and compares the yields with Python and with `prompt-amp-rs policy-table`. On this release (1.1.0)
+and compares the yields with Python and with `prompt-amp-rs policy-table`. On this release (1.1.1)
 all 637 agree. Gap 8 (BROAD_REQUEST) was added in 1.1.0: weight 15, medium severity, last in
 priority.
 
