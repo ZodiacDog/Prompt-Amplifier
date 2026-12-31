@@ -14,6 +14,8 @@ All notable changes to Prompt Amplifier are recorded here. Versions follow seman
 - Transforming text that contains a greeting, such as translating "Good morning", no longer flags the
   greeting as vague. Other vague wording is still flagged. Both analyzer fixes apply to Python, Rust
   and the browser demo.
+- Transforming text that ends in a question mark, such as translating "Good morning, where is the train
+  station?", no longer flags the greeting as vague in Python, Rust or the browser demo.
 
 ### Privacy
 - Removed personal location details from the notice, README, SCRAWL comments and a benchmark prompt.

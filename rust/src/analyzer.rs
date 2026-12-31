@@ -60,6 +60,7 @@ pub struct Lexicon {
     broad_tasks: Vec<String>,
     unbounded_ask_phrases: Vec<String>,
     greeting_followers: HashSet<String>,
+    transform_commands: HashSet<String>,
     content_exclude: HashSet<String>,
     categories: Vec<(String, HashSet<String>)>,
     format_markers: HashSet<String>,
@@ -181,6 +182,7 @@ pub fn lexicon() -> &'static Lexicon {
             broad_tasks: list_of(&v, "broad_tasks"),
             unbounded_ask_phrases: padded_of(&v, "unbounded_ask_phrases"),
             greeting_followers: set_of(&v, "greeting_followers"),
+            transform_commands: set_of(&v, "transform_commands"),
             content_exclude: exclude,
             categories,
             format_markers: set_of(&v, "format_markers"),
@@ -396,9 +398,15 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
         ));
     }
     // "good" in a greeting is part of the text being transformed, not vague wording.
+    // A transform instruction stays a transform here even if the supplied text ends in "?".
+    let greeting_transform = f.task == "transform"
+        || (f.task == "question"
+            && f.tokens.first().map(|t| lex.transform_commands.contains(t)).unwrap_or(false)
+            && lex.categories.iter().find(|(_, words)| f.any_in(words))
+                .map(|(name, _)| name == "transform").unwrap_or(false));
     let vague = f.tokens.iter().enumerate().find(|(i, t)| {
         let greeting = t.as_str() == "good"
-            && f.task == "transform"
+            && greeting_transform
             && f.tokens.get(i + 1).map(|next| lex.greeting_followers.contains(next)).unwrap_or(false);
         lex.vague_tokens.contains(*t) && !greeting
     });
@@ -736,6 +744,42 @@ mod tests {
             let a = analyze(&prompt, "plain", &[]);
             assert!(!all_codes(&a).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()), "{prompt}");
             assert_eq!(a.get("action").unwrap().as_str(), Some("pass_through"), "{prompt}");
+        }
+    }
+
+    #[test]
+    fn transformed_greetings_ending_in_question_mark_are_not_vague() {
+        let mut prompts = vec!["Translate into French: Good morning, where is the train station?".to_string()];
+        for command in ["Translate", "Convert", "Transcribe", "Transliterate", "Proofread", "Spellcheck"] {
+            for greeting in ["morning", "afternoon", "evening", "night", "day"] {
+                prompts.push(format!("{command}: Good {greeting}, where is the train station?"));
+            }
+        }
+        for prompt in prompts {
+            let a = analyze(&prompt, "plain", &[]);
+            assert_eq!(a.get("task").unwrap().as_str(), Some("question"), "{prompt}");
+            assert!(!all_codes(&a).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()), "{prompt}");
+            assert_eq!(a.get("clarity_score").unwrap().as_i64(), Some(100), "{prompt}");
+            assert_eq!(a.get("action").unwrap().as_str(), Some("pass_through"), "{prompt}");
+        }
+    }
+
+    #[test]
+    fn other_vague_words_before_question_mark_are_still_flagged() {
+        for (prompt, word) in [
+            ("What does translate mean, good morning?", "good"),
+            ("Is it polite to say good morning?", "good"),
+            ("Write a good morning message?", "good"),
+            ("Good morning, where is the train station?", "good"),
+            ("Translate good advice into French?", "good"),
+            ("Translate into French: Good morning, where is the interesting station?", "interesting"),
+            ("Translate Python code: Good morning, where is the station?", "good"),
+        ] {
+            let a = analyze(prompt, "plain", &[]);
+            assert_eq!(evidence(&a, "VAGUE_VERBS_OR_QUANTIFIERS").as_deref(), Some(word), "{prompt}");
+        }
+        for prompt in ["", "?"] {
+            assert!(!all_codes(&analyze(prompt, "plain", &[])).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()));
         }
     }
 

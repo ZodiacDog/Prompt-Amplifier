@@ -211,7 +211,13 @@
           both: pairs.map(([a, b]) => '"' + a + '" and "' + b + '"').join("; "),
         };
       }
-      const vague = f.tokens.find((t, i) => S.vague_tokens.has(t) && !(t === "good" && task === "transform"
+      // A transform instruction stays a transform here even if the supplied text ends in "?".
+      let greetingTransform = task === "transform";
+      if (task === "question" && LEX.transform_commands.includes(f.tokens[0])) {
+        const category = CATEGORIES.find(([, words]) => intersects(f.set, words));
+        greetingTransform = Boolean(category) && category[0] === "transform";
+      }
+      const vague = f.tokens.find((t, i) => S.vague_tokens.has(t) && !(t === "good" && greetingTransform
         && i + 1 < f.tokens.length && LEX.greeting_followers.includes(f.tokens[i + 1])));
       if (vague && !f.hasDigit && !intersects(f.set, S.measure_tokens)) found.VAGUE_VERBS_OR_QUANTIFIERS = { word: vague };
       if (task !== "question") {

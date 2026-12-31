@@ -20,6 +20,8 @@ FORMATS = list(analyzer.FORMATS) + ["unknown"]
 
 # Hand-picked edge cases for the 1.1 rules (numbers, negation windows, topic-only asks, broad asks).
 EDGE_PROMPTS = [
+    "Translate into French: Good morning, where is the train station?", "Translate Python code: Good morning?",
+    "What does translate mean, good morning?", "Proofread good night, are you sleeping?",
     "Tell me everything about history.", "Tell me all about astronomy", "Give me everything about volcanoes",
     "Translate 'Good morning, how are you?' into Spanish.", "Translate good morning and make it interesting into French.",
     "Tell me about AI", "Help me with marketing", "Give me a workout plan", "Explain quantum computing",

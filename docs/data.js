@@ -1183,6 +1183,14 @@ window.PA_DATA = {
    "night",
    "day"
   ],
+  "transform_commands": [
+   "translate",
+   "convert",
+   "transcribe",
+   "transliterate",
+   "proofread",
+   "spellcheck"
+  ],
   "broad_tasks": [
    "explain",
    "writing",

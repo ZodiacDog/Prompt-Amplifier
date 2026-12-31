@@ -205,10 +205,16 @@ def _detect(text: str) -> tuple[Features, dict[str, dict[str, str]]]:
         }
     # "good" in a greeting ("good morning") is part of the text, not vague wording, when the
     # prompt translates, converts, or proofreads that text (task "transform").
+    # A transform instruction stays a transform here even if the supplied text ends in "?".
+    greeting_transform = task == "transform"
+    if task == "question" and f.tokens[0] in LEX["transform_commands"]:
+        greeting_transform = next(
+            (name for name, words in _CATEGORIES if f.set & words), "general"
+        ) == "transform"
     vague = None
     for i, t in enumerate(f.tokens):
         if t in _SETS["vague_tokens"] and not (
-                t == "good" and task == "transform" and i + 1 < len(f.tokens)
+                t == "good" and greeting_transform and i + 1 < len(f.tokens)
                 and f.tokens[i + 1] in LEX["greeting_followers"]):
             vague = t
             break
