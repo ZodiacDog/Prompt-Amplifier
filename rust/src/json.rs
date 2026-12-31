@@ -54,7 +54,11 @@ impl Json {
     }
     pub fn str_list(&self) -> Vec<String> {
         self.as_arr()
-            .map(|a| a.iter().filter_map(|v| v.as_str().map(str::to_string)).collect())
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
             .unwrap_or_default()
     }
     pub fn set(&mut self, key: &str, value: Json) {
@@ -181,7 +185,11 @@ fn write_value(v: &Json, out: &mut String, indent: Option<usize>, level: usize) 
 
 /// Parse a complete JSON document.
 pub fn parse(text: &str) -> Result<Json, String> {
-    let mut p = Parser { b: text.as_bytes(), i: 0, depth: 0 };
+    let mut p = Parser {
+        b: text.as_bytes(),
+        i: 0,
+        depth: 0,
+    };
     p.ws();
     let v = p.value()?;
     p.ws();
@@ -228,14 +236,21 @@ impl Parser<'_> {
     }
     fn number(&mut self) -> Result<Json, String> {
         let start = self.i;
-        while self.i < self.b.len() && matches!(self.b[self.i], b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9') {
+        while self.i < self.b.len()
+            && matches!(
+                self.b[self.i],
+                b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'
+            )
+        {
             self.i += 1;
         }
         let txt = std::str::from_utf8(&self.b[start..self.i]).unwrap_or("");
         if txt.is_empty() {
             return self.err("unexpected character");
         }
-        txt.parse::<f64>().map(Json::Num).or_else(|_| self.err("invalid number"))
+        txt.parse::<f64>()
+            .map(Json::Num)
+            .or_else(|_| self.err("invalid number"))
     }
     fn hex4(&mut self) -> Result<u32, String> {
         if self.i + 4 > self.b.len() {
@@ -257,7 +272,10 @@ impl Parser<'_> {
                 }
                 self.i += 1;
             }
-            out.push_str(std::str::from_utf8(&self.b[start..self.i]).map_err(|_| "invalid UTF-8".to_string())?);
+            out.push_str(
+                std::str::from_utf8(&self.b[start..self.i])
+                    .map_err(|_| "invalid UTF-8".to_string())?,
+            );
             match self.b.get(self.i) {
                 None => return self.err("unterminated string"),
                 Some(b'"') => {
@@ -279,7 +297,9 @@ impl Parser<'_> {
                         b't' => out.push('\t'),
                         b'u' => {
                             let mut cp = self.hex4()?;
-                            if (0xD800..0xDC00).contains(&cp) && self.b[self.i..].starts_with(b"\\u") {
+                            if (0xD800..0xDC00).contains(&cp)
+                                && self.b[self.i..].starts_with(b"\\u")
+                            {
                                 self.i += 2;
                                 let lo = self.hex4()?;
                                 if (0xDC00..0xE000).contains(&lo) {
@@ -378,15 +398,30 @@ mod tests {
     fn round_trips_nested_values_and_escapes() {
         let src = r#"{"a": [1, 2.5, -3e2, true, false, null], "s": "q\"\\\n\u00e9\ud83d\ude00", "o": {}}"#;
         let v = parse(src).unwrap();
-        assert_eq!(v.get("s").unwrap().as_str().unwrap(), "q\"\\\n\u{e9}\u{1F600}");
+        assert_eq!(
+            v.get("s").unwrap().as_str().unwrap(),
+            "q\"\\\n\u{e9}\u{1F600}"
+        );
         assert_eq!(parse(&v.to_compact()).unwrap(), v);
         assert_eq!(parse(&v.to_pretty()).unwrap(), v);
-        assert_eq!(v.get("a").unwrap().as_arr().unwrap()[2].as_i64(), Some(-300));
+        assert_eq!(
+            v.get("a").unwrap().as_arr().unwrap()[2].as_i64(),
+            Some(-300)
+        );
     }
 
     #[test]
     fn rejects_bad_documents() {
-        for bad in ["", "{", "[1,]", "{\"a\" 1}", "\"abc", "tru", "1 2", "{\"a\":\"\u{1}\"}"] {
+        for bad in [
+            "",
+            "{",
+            "[1,]",
+            "{\"a\" 1}",
+            "\"abc",
+            "tru",
+            "1 2",
+            "{\"a\":\"\u{1}\"}",
+        ] {
             assert!(parse(bad).is_err(), "{bad:?} should fail");
         }
     }

@@ -30,10 +30,17 @@ pub struct Request {
 
 impl Request {
     fn header(&self, name: &str) -> Option<&str> {
-        self.headers.iter().find(|(k, _)| k.eq_ignore_ascii_case(name)).map(|(_, v)| v.as_str())
+        self.headers
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(name))
+            .map(|(_, v)| v.as_str())
     }
     fn q(&self, key: &str) -> String {
-        self.query.iter().find(|(k, _)| k == key).map(|(_, v)| v.clone()).unwrap_or_default()
+        self.query
+            .iter()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_default()
     }
 }
 
@@ -45,7 +52,12 @@ pub struct Response {
 }
 
 fn json_resp(status: u16, v: &Json) -> Response {
-    Response { status, ctype: "application/json; charset=utf-8".into(), body: v.to_compact().into_bytes(), extra: vec![] }
+    Response {
+        status,
+        ctype: "application/json; charset=utf-8".into(),
+        body: v.to_compact().into_bytes(),
+        extra: vec![],
+    }
 }
 fn err(status: u16, msg: &str) -> Response {
     json_resp(status, &obj(vec![("error", s(msg))]))
@@ -57,13 +69,19 @@ pub fn percent_decode(t: &str, plus_space: bool) -> String {
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16) {
+            if let Ok(v) =
+                u8::from_str_radix(std::str::from_utf8(&b[i + 1..i + 3]).unwrap_or("zz"), 16)
+            {
                 out.push(v);
                 i += 3;
                 continue;
             }
         }
-        out.push(if plus_space && b[i] == b'+' { b' ' } else { b[i] });
+        out.push(if plus_space && b[i] == b'+' {
+            b' '
+        } else {
+            b[i]
+        });
         i += 1;
     }
     String::from_utf8_lossy(&out).into_owned()
@@ -88,7 +106,9 @@ pub fn host_allowed(host_header: Option<&str>, bound: &str) -> bool {
     if !loopback.contains(&bound) {
         return true;
     }
-    let Some(host) = host_header else { return false };
+    let Some(host) = host_header else {
+        return false;
+    };
     let host = host.trim();
     let name = if let Some(rest) = host.strip_prefix('[') {
         rest.split(']').next().unwrap_or("")
@@ -103,7 +123,9 @@ pub fn host_allowed(host_header: Option<&str>, bound: &str) -> bool {
 fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
     let mut reader = BufReader::new(stream);
     let mut line = String::new();
-    reader.read_line(&mut line).map_err(|_| err(400, "bad request"))?;
+    reader
+        .read_line(&mut line)
+        .map_err(|_| err(400, "bad request"))?;
     let mut parts = line.split_whitespace();
     let method = parts.next().unwrap_or("").to_string();
     let target = parts.next().unwrap_or("/").to_string();
@@ -111,7 +133,9 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
     let mut total = 0;
     loop {
         let mut h = String::new();
-        let got = reader.read_line(&mut h).map_err(|_| err(400, "bad request"))?;
+        let got = reader
+            .read_line(&mut h)
+            .map_err(|_| err(400, "bad request"))?;
         total += got;
         if got == 0 || h == "\r\n" || h == "\n" {
             break;
@@ -133,7 +157,9 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
         return Err(err(413, "request body too large"));
     }
     let mut body = vec![0u8; length];
-    reader.read_exact(&mut body).map_err(|_| err(400, "short body"))?;
+    reader
+        .read_exact(&mut body)
+        .map_err(|_| err(400, "short body"))?;
     let (path, qs) = target.split_once('?').unwrap_or((target.as_str(), ""));
     let query = qs
         .split('&')
@@ -143,11 +169,24 @@ fn read_request(stream: &mut TcpStream) -> Result<Request, Response> {
             (percent_decode(k, true), percent_decode(v, true))
         })
         .collect();
-    Ok(Request { method, path: path.to_string(), query, headers, body })
+    Ok(Request {
+        method,
+        path: path.to_string(),
+        query,
+        headers,
+        body,
+    })
 }
 
 fn body_json(req: &Request) -> Result<Json, Response> {
-    let ctype = req.header("Content-Type").unwrap_or("").split(';').next().unwrap_or("").trim().to_ascii_lowercase();
+    let ctype = req
+        .header("Content-Type")
+        .unwrap_or("")
+        .split(';')
+        .next()
+        .unwrap_or("")
+        .trim()
+        .to_ascii_lowercase();
     if ctype != "application/json" {
         return Err(err(415, "Content-Type must be application/json"));
     }
@@ -159,7 +198,14 @@ fn body_json(req: &Request) -> Result<Json, Response> {
 }
 
 fn lib_err(e: String) -> Response {
-    err(if e.starts_with("no prompt with id") { 404 } else { 400 }, &e)
+    err(
+        if e.starts_with("no prompt with id") {
+            404
+        } else {
+            400
+        },
+        &e,
+    )
 }
 
 /// Route one request (pure function of request + store, used by the server and by tests).
@@ -180,14 +226,29 @@ pub fn handle(req: &Request, store: &str, lock: &Mutex<()>, bound: &str) -> Resp
             "/favicon.svg" => ("image/svg+xml", FAVICON_SVG),
             _ => return err(404, "not found"),
         };
-        return Response { status: 200, ctype: ctype.into(), body: body.as_bytes().to_vec(), extra: vec![] };
+        return Response {
+            status: 200,
+            ctype: ctype.into(),
+            body: body.as_bytes().to_vec(),
+            extra: vec![],
+        };
     }
-    let parts: Vec<String> = path.split('/').skip(2).filter(|p| !p.is_empty()).map(|p| percent_decode(p, false)).collect();
+    let parts: Vec<String> = path
+        .split('/')
+        .skip(2)
+        .filter(|p| !p.is_empty())
+        .map(|p| percent_decode(p, false))
+        .collect();
     let parts: Vec<&str> = parts.iter().map(String::as_str).collect();
     let result: Result<Response, Response> = (|| match (m, parts.as_slice()) {
-        ("GET" | "HEAD", ["health"]) => {
-            Ok(json_resp(200, &obj(vec![("status", s("ok")), ("engine", s("rust")), ("version", s(analyzer::VERSION))])))
-        }
+        ("GET" | "HEAD", ["health"]) => Ok(json_resp(
+            200,
+            &obj(vec![
+                ("status", s("ok")),
+                ("engine", s("rust")),
+                ("version", s(analyzer::VERSION)),
+            ]),
+        )),
         ("POST", ["analyze"]) => {
             let body = body_json(req)?;
             let prompt = match body.get("prompt") {
@@ -217,25 +278,42 @@ pub fn handle(req: &Request, store: &str, lock: &Mutex<()>, bound: &str) -> Resp
             let _g = lock.lock().unwrap_or_else(|e| e.into_inner());
             let lib = Library::open(Some(store)).map_err(lib_err)?;
             let (data, ctype, name) = match fmt.as_str() {
-                "" | "json" => (lib.export_json(), "application/json; charset=utf-8", "prompt-library.json"),
-                "markdown" | "md" => (lib.export_markdown(), "text/markdown; charset=utf-8", "prompt-library.md"),
+                "" | "json" => (
+                    lib.export_json(),
+                    "application/json; charset=utf-8",
+                    "prompt-library.json",
+                ),
+                "markdown" | "md" => (
+                    lib.export_markdown(),
+                    "text/markdown; charset=utf-8",
+                    "prompt-library.md",
+                ),
                 _ => return Err(err(400, "format must be json or markdown")),
             };
             Ok(Response {
                 status: 200,
                 ctype: ctype.into(),
                 body: data.into_bytes(),
-                extra: vec![("Content-Disposition".into(), format!("attachment; filename=\"{}\"", name))],
+                extra: vec![(
+                    "Content-Disposition".into(),
+                    format!("attachment; filename=\"{}\"", name),
+                )],
             })
         }
         ("POST", ["import"]) => {
             let body = body_json(req)?;
-            let content = body.get("content").and_then(Json::as_str).ok_or_else(|| err(400, "content must be a string"))?;
+            let content = body
+                .get("content")
+                .and_then(Json::as_str)
+                .ok_or_else(|| err(400, "content must be a string"))?;
             let fmt = body.get("format").and_then(Json::as_str).unwrap_or("json");
             let mode = body.get("mode").and_then(Json::as_str).unwrap_or("merge");
             let _g = lock.lock().unwrap_or_else(|e| e.into_inner());
             let mut lib = Library::open(Some(store)).map_err(lib_err)?;
-            Ok(json_resp(200, &lib.import_data(content, fmt, mode).map_err(lib_err)?))
+            Ok(json_resp(
+                200,
+                &lib.import_data(content, fmt, mode).map_err(lib_err)?,
+            ))
         }
         (_, ["library", rest @ ..]) => library(req, rest, store, lock),
         _ => Err(err(404, "unknown endpoint")),
@@ -243,7 +321,12 @@ pub fn handle(req: &Request, store: &str, lock: &Mutex<()>, bound: &str) -> Resp
     result.unwrap_or_else(|e| e)
 }
 
-fn library(req: &Request, rest: &[&str], store: &str, lock: &Mutex<()>) -> Result<Response, Response> {
+fn library(
+    req: &Request,
+    rest: &[&str],
+    store: &str,
+    lock: &Mutex<()>,
+) -> Result<Response, Response> {
     let _g = lock.lock().unwrap_or_else(|e| e.into_inner());
     let mut lib = Library::open(Some(store)).map_err(lib_err)?;
     let m = req.method.as_str();
@@ -253,7 +336,13 @@ fn library(req: &Request, rest: &[&str], store: &str, lock: &Mutex<()>) -> Resul
             let fav = matches!(req.q("favorites").as_str(), "1" | "true");
             let sort = req.q("sort");
             let items = lib
-                .list(&req.q("q"), &req.q("folder"), &req.q("tag"), if sort.is_empty() { "custom" } else { &sort }, fav)
+                .list(
+                    &req.q("q"),
+                    &req.q("folder"),
+                    &req.q("tag"),
+                    if sort.is_empty() { "custom" } else { &sort },
+                    fav,
+                )
                 .map_err(lib_err)?;
             Ok(json_resp(
                 200,
@@ -273,15 +362,24 @@ fn library(req: &Request, rest: &[&str], store: &str, lock: &Mutex<()>) -> Resul
         ("POST", ["reorder"]) => {
             let body = body_json(req)?;
             let ids = match body.get("ids") {
-                Some(Json::Arr(a)) if a.iter().all(|x| x.as_str().is_some()) => a.iter().filter_map(|x| x.as_str().map(String::from)).collect::<Vec<_>>(),
+                Some(Json::Arr(a)) if a.iter().all(|x| x.as_str().is_some()) => a
+                    .iter()
+                    .filter_map(|x| x.as_str().map(String::from))
+                    .collect::<Vec<_>>(),
                 _ => return Err(err(400, "ids must be a list of distinct prompt ids")),
             };
-            Ok(json_resp(200, &obj(vec![("prompts", list(lib.reorder(&ids).map_err(lib_err)?))])))
+            Ok(json_resp(
+                200,
+                &obj(vec![("prompts", list(lib.reorder(&ids).map_err(lib_err)?))]),
+            ))
         }
         ("GET", [id]) => Ok(json_resp(200, &lib.get(id).map_err(lib_err)?.public())),
         ("PUT" | "PATCH", [id]) => {
             let body = body_json(req)?;
-            Ok(json_resp(200, &lib.update(id, &body).map_err(lib_err)?.public()))
+            Ok(json_resp(
+                200,
+                &lib.update(id, &body).map_err(lib_err)?.public(),
+            ))
         }
         ("DELETE", [id]) => {
             lib.delete(id).map_err(lib_err)?;
@@ -289,11 +387,17 @@ fn library(req: &Request, rest: &[&str], store: &str, lock: &Mutex<()>) -> Resul
         }
         ("POST", [id, "duplicate"]) => {
             body_json(req)?;
-            Ok(json_resp(201, &lib.duplicate(id).map_err(lib_err)?.public()))
+            Ok(json_resp(
+                201,
+                &lib.duplicate(id).map_err(lib_err)?.public(),
+            ))
         }
         ("POST", [id, "use"]) => {
             body_json(req)?;
-            Ok(json_resp(200, &lib.record_use(id).map_err(lib_err)?.public()))
+            Ok(json_resp(
+                200,
+                &lib.record_use(id).map_err(lib_err)?.public(),
+            ))
         }
         ("GET" | "POST", _) => Err(err(404, "unknown library endpoint")),
         _ => Err(err(405, "unknown library endpoint")),
@@ -324,11 +428,23 @@ fn write_response(stream: &mut TcpStream, resp: &Response, head_only: bool) {
 pub fn serve(host: &str, port: u16, store: Option<&str>) -> Result<(), String> {
     let lib = Library::open(store)?; // create/seed the store and fail fast on a bad file
     let store_path = lib.path.to_string_lossy().into_owned();
-    let addr = if host.contains(':') { format!("[{}]:{}", host, port) } else { format!("{}:{}", host, port) };
+    let addr = if host.contains(':') {
+        format!("[{}]:{}", host, port)
+    } else {
+        format!("{}:{}", host, port)
+    };
     let listener = TcpListener::bind(&addr).map_err(|e| format!("cannot bind {}: {}", addr, e))?;
     let local = listener.local_addr().map_err(|e| e.to_string())?;
-    let shown = if host == "0.0.0.0" { "127.0.0.1".to_string() } else { host.to_string() };
-    println!("Prompt Amplifier workbench (Rust engine) on http://{}:{}/  (Ctrl+C to stop)", shown, local.port());
+    let shown = if host == "0.0.0.0" {
+        "127.0.0.1".to_string()
+    } else {
+        host.to_string()
+    };
+    println!(
+        "Prompt Amplifier workbench (Rust engine) on http://{}:{}/  (Ctrl+C to stop)",
+        shown,
+        local.port()
+    );
     let lock = Arc::new(Mutex::new(()));
     let bound = Arc::new(host.to_string());
     let store = Arc::new(store_path);
@@ -358,7 +474,10 @@ mod tests {
             method: method.into(),
             path: path.into(),
             query: vec![],
-            headers: vec![("Host".into(), "127.0.0.1:8765".into()), ("Content-Type".into(), "application/json".into())],
+            headers: vec![
+                ("Host".into(), "127.0.0.1:8765".into()),
+                ("Content-Type".into(), "application/json".into()),
+            ],
             body: body.as_bytes().to_vec(),
         }
     }
@@ -382,7 +501,11 @@ mod tests {
         assert_eq!(h(req("GET", "/api/health", "")).status, 200);
         assert_eq!(h(req("GET", "/", "")).status, 200);
         assert_eq!(h(req("GET", "/../etc/passwd", "")).status, 404);
-        let a = h(req("POST", "/api/analyze", r#"{"prompt":"Make it better"}"#));
+        let a = h(req(
+            "POST",
+            "/api/analyze",
+            r#"{"prompt":"Make it better"}"#,
+        ));
         let v = json::parse(std::str::from_utf8(&a.body).unwrap()).unwrap();
         assert_eq!(v.get("action").unwrap().as_str(), Some("amplify"));
         let mut bad = req("POST", "/api/analyze", r#"{"prompt":"x"}"#);
@@ -390,10 +513,25 @@ mod tests {
         assert_eq!(h(bad).status, 415);
         let created = h(req("POST", "/api/library", r#"{"title":"A","body":"b"}"#));
         assert_eq!(created.status, 201);
-        let id = json::parse(std::str::from_utf8(&created.body).unwrap()).unwrap().get("id").unwrap().as_str().unwrap().to_string();
-        assert_eq!(h(req("GET", &format!("/api/library/{}", id), "")).status, 200);
-        assert_eq!(h(req("DELETE", &format!("/api/library/{}", id), "")).status, 200);
-        assert_eq!(h(req("GET", &format!("/api/library/{}", id), "")).status, 404);
+        let id = json::parse(std::str::from_utf8(&created.body).unwrap())
+            .unwrap()
+            .get("id")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .to_string();
+        assert_eq!(
+            h(req("GET", &format!("/api/library/{}", id), "")).status,
+            200
+        );
+        assert_eq!(
+            h(req("DELETE", &format!("/api/library/{}", id), "")).status,
+            200
+        );
+        assert_eq!(
+            h(req("GET", &format!("/api/library/{}", id), "")).status,
+            404
+        );
         let mut evil = req("GET", "/api/health", "");
         evil.headers[0].1 = "attacker.test".into();
         assert_eq!(h(evil).status, 403);

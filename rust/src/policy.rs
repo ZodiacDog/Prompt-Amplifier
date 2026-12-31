@@ -76,8 +76,15 @@ pub fn action_for(clarity: i64) -> i64 {
 
 /// Present gap ids in priority order, and the highest severity present (0 when none).
 pub fn classify(flags: &[bool; GAP_COUNT]) -> (Vec<i64>, i64) {
-    let ordered: Vec<i64> = (0..GAP_COUNT).filter(|&i| flags[i]).map(|i| i as i64 + 1).collect();
-    let top = ordered.iter().map(|&id| SEVERITY[(id - 1) as usize]).max().unwrap_or(0);
+    let ordered: Vec<i64> = (0..GAP_COUNT)
+        .filter(|&i| flags[i])
+        .map(|i| i as i64 + 1)
+        .collect();
+    let top = ordered
+        .iter()
+        .map(|&id| SEVERITY[(id - 1) as usize])
+        .max()
+        .unwrap_or(0);
     (ordered, top)
 }
 
@@ -173,8 +180,14 @@ mod tests {
     fn score_floors_at_zero_and_gates_actions() {
         assert_eq!(score(&[false; GAP_COUNT]), 100);
         assert_eq!(score(&[true; GAP_COUNT]), 0);
-        assert_eq!(score(&[false, false, true, false, true, false, false, false]), 75);
-        assert_eq!(score(&[false, false, false, false, false, false, true, true]), 75);
+        assert_eq!(
+            score(&[false, false, true, false, true, false, false, false]),
+            75
+        );
+        assert_eq!(
+            score(&[false, false, false, false, false, false, true, true]),
+            75
+        );
         assert_eq!(action_for(90), PASS_THROUGH);
         assert_eq!(action_for(89), LIGHT_POLISH);
         assert_eq!(action_for(70), LIGHT_POLISH);

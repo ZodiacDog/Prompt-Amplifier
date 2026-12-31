@@ -80,14 +80,21 @@ pub struct Lexicon {
 }
 
 fn set_of(v: &Json, key: &str) -> HashSet<String> {
-    v.get(key).map(Json::str_list).unwrap_or_default().into_iter().collect()
+    v.get(key)
+        .map(Json::str_list)
+        .unwrap_or_default()
+        .into_iter()
+        .collect()
 }
 fn list_of(v: &Json, key: &str) -> Vec<String> {
     v.get(key).map(Json::str_list).unwrap_or_default()
 }
 /// Phrase lists are stored padded (" at least ") so matching needs no allocation per prompt.
 fn padded_of(v: &Json, key: &str) -> Vec<String> {
-    list_of(v, key).into_iter().map(|p| format!(" {} ", p)).collect()
+    list_of(v, key)
+        .into_iter()
+        .map(|p| format!(" {} ", p))
+        .collect()
 }
 
 fn text_of(v: &Json, key: &str) -> String {
@@ -132,7 +139,11 @@ pub fn lexicon() -> &'static Lexicon {
         let categories = v
             .get("categories")
             .and_then(Json::as_arr)
-            .map(|cats| cats.iter().map(|c| (text_of(c, "name"), set_of(c, "tokens"))).collect())
+            .map(|cats| {
+                cats.iter()
+                    .map(|c| (text_of(c, "name"), set_of(c, "tokens")))
+                    .collect()
+            })
             .unwrap_or_default();
         let conflicts = v
             .get("conflicts")
@@ -140,7 +151,10 @@ pub fn lexicon() -> &'static Lexicon {
             .map(|rules| {
                 rules
                     .iter()
-                    .map(|r| Conflict { a: side_of(r, "a"), b: side_of(r, "b") })
+                    .map(|r| Conflict {
+                        a: side_of(r, "a"),
+                        b: side_of(r, "b"),
+                    })
                     .collect()
             })
             .unwrap_or_default();
@@ -196,7 +210,10 @@ pub fn lexicon() -> &'static Lexicon {
             vague_tokens: set_of(&v, "vague_tokens"),
             measure_tokens: set_of(&v, "measure_tokens"),
             conflicts,
-            complex_min_tokens: v.get("complex_min_tokens").and_then(Json::as_i64).unwrap_or(6) as usize,
+            complex_min_tokens: v
+                .get("complex_min_tokens")
+                .and_then(Json::as_i64)
+                .unwrap_or(6) as usize,
             gaps,
             section_order: list_of(&v, "section_order"),
         }
@@ -260,7 +277,10 @@ pub fn numbers_with_units(text: &str) -> Vec<(String, i64, String)> {
     while i < n {
         if c[i].is_ascii_digit() && (i == 0 || !c[i - 1].is_ascii_alphanumeric()) {
             let mut j = i;
-            while j < n && (c[j].is_ascii_digit() || (c[j] == b',' && j + 1 < n && c[j + 1].is_ascii_digit())) {
+            while j < n
+                && (c[j].is_ascii_digit()
+                    || (c[j] == b',' && j + 1 < n && c[j + 1].is_ascii_digit()))
+            {
                 j += 1;
             }
             let raw = text[i..j].to_string();
@@ -273,7 +293,11 @@ pub fn numbers_with_units(text: &str) -> Vec<(String, i64, String)> {
                 m += 1;
             }
             let digits: String = raw.chars().filter(|ch| *ch != ',').collect();
-            let value = if digits.len() <= 9 { digits.parse().unwrap_or(0) } else { 1_000_000_000 };
+            let value = if digits.len() <= 9 {
+                digits.parse().unwrap_or(0)
+            } else {
+                1_000_000_000
+            };
             let unit = text[k..m].to_ascii_lowercase();
             out.push((raw, value, unit));
             i = j;
@@ -286,7 +310,9 @@ pub fn numbers_with_units(text: &str) -> Vec<(String, i64, String)> {
 
 fn negated_match(tokens: &[String], spec: &Negated) -> Option<String> {
     for (j, tok) in tokens.iter().enumerate() {
-        if !spec.targets.contains(tok) || (j + 1 < tokens.len() && spec.not_followed_by.contains(&tokens[j + 1])) {
+        if !spec.targets.contains(tok)
+            || (j + 1 < tokens.len() && spec.not_followed_by.contains(&tokens[j + 1]))
+        {
             continue;
         }
         for i in j.saturating_sub(spec.window)..j {
@@ -324,17 +350,34 @@ impl Features {
         let is_question =
             !tokens.is_empty() && !polite && (ends_q || lex.question_starters.contains(&tokens[0]));
         let has_action = tokens.iter().any(|t| lex.action_verbs.contains(t));
-        let content = tokens.iter().filter(|t| !lex.content_exclude.contains(*t)).count();
+        let content = tokens
+            .iter()
+            .filter(|t| !lex.content_exclude.contains(*t))
+            .count();
         let mut task = if is_question { "question" } else { "general" }.to_string();
         if !is_question {
-            if let Some((name, _)) = lex.categories.iter().find(|(_, words)| tokens.iter().any(|t| words.contains(t))) {
+            if let Some((name, _)) = lex
+                .categories
+                .iter()
+                .find(|(_, words)| tokens.iter().any(|t| words.contains(t)))
+            {
                 task = name.clone();
             }
         }
         let numbers = numbers_with_units(text);
         // Every ASCII digit belongs to some token, so "a token contains a digit" == "the text has one".
         let has_digit = text.bytes().any(|b| b.is_ascii_digit());
-        Features { tokens, set, joined, numbers, has_digit, is_question, has_action, content, task }
+        Features {
+            tokens,
+            set,
+            joined,
+            numbers,
+            has_digit,
+            is_question,
+            has_action,
+            content,
+            task,
+        }
     }
     fn any_in(&self, words: &HashSet<String>) -> bool {
         self.tokens.iter().any(|t| words.contains(t))
@@ -352,14 +395,26 @@ impl Features {
         if let Some(w) = side.tokens.iter().find(|w| self.set.contains(*w)) {
             return Some(w.clone());
         }
-        if let Some(p) = side.phrases.iter().find(|p| self.joined.contains(p.as_str())) {
+        if let Some(p) = side
+            .phrases
+            .iter()
+            .find(|p| self.joined.contains(p.as_str()))
+        {
             return Some(display(&p[1..p.len() - 1]));
         }
-        if let Some(hit) = side.negated.as_ref().and_then(|spec| negated_match(&self.tokens, spec)) {
+        if let Some(hit) = side
+            .negated
+            .as_ref()
+            .and_then(|spec| negated_match(&self.tokens, spec))
+        {
             return Some(hit);
         }
         for (raw, value, unit) in &self.numbers {
-            if side.lengths.iter().any(|(want, min)| unit == want && value >= min) {
+            if side
+                .lengths
+                .iter()
+                .any(|(want, min)| unit == want && value >= min)
+            {
                 return Some(format!("{} {}", raw, unit));
             }
         }
@@ -390,29 +445,51 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
         }
     }
     if !pairs.is_empty() {
-        let p: Vec<String> = pairs.iter().map(|(a, b)| format!("pick \"{}\" or \"{}\"", a, b)).collect();
-        let both: Vec<String> = pairs.iter().map(|(a, b)| format!("\"{}\" and \"{}\"", a, b)).collect();
+        let p: Vec<String> = pairs
+            .iter()
+            .map(|(a, b)| format!("pick \"{}\" or \"{}\"", a, b))
+            .collect();
+        let both: Vec<String> = pairs
+            .iter()
+            .map(|(a, b)| format!("\"{}\" and \"{}\"", a, b))
+            .collect();
         found.push((
             "CONFLICTING_INSTRUCTIONS".into(),
-            vec![("pairs".into(), p.join("; ")), ("both".into(), both.join("; "))],
+            vec![
+                ("pairs".into(), p.join("; ")),
+                ("both".into(), both.join("; ")),
+            ],
         ));
     }
     // "good" in a greeting is part of the text being transformed, not vague wording.
     // A transform instruction stays a transform here even if the supplied text ends in "?".
     let greeting_transform = f.task == "transform"
         || (f.task == "question"
-            && f.tokens.first().map(|t| lex.transform_commands.contains(t)).unwrap_or(false)
-            && lex.categories.iter().find(|(_, words)| f.any_in(words))
-                .map(|(name, _)| name == "transform").unwrap_or(false));
+            && f.tokens
+                .first()
+                .map(|t| lex.transform_commands.contains(t))
+                .unwrap_or(false)
+            && lex
+                .categories
+                .iter()
+                .find(|(_, words)| f.any_in(words))
+                .map(|(name, _)| name == "transform")
+                .unwrap_or(false));
     let vague = f.tokens.iter().enumerate().find(|(i, t)| {
         let greeting = t.as_str() == "good"
             && greeting_transform
-            && f.tokens.get(i + 1).map(|next| lex.greeting_followers.contains(next)).unwrap_or(false);
+            && f.tokens
+                .get(i + 1)
+                .map(|next| lex.greeting_followers.contains(next))
+                .unwrap_or(false);
         lex.vague_tokens.contains(*t) && !greeting
     });
     if let Some((_, word)) = vague {
         if !f.has_digit_token() && !f.any_in(&lex.measure_tokens) {
-            found.push(("VAGUE_VERBS_OR_QUANTIFIERS".into(), vec![("word".into(), word.clone())]));
+            found.push((
+                "VAGUE_VERBS_OR_QUANTIFIERS".into(),
+                vec![("word".into(), word.clone())],
+            ));
         }
     }
     if f.task != "question" {
@@ -426,11 +503,15 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
         // Format and limits shape a result: skipped when no result is named yet, and for
         // transformations (translate, convert, proofread), which take both from the input.
         if count >= lex.complex_min_tokens && !goal_missing && task != "transform" {
-            let has_format = f.any_in(&lex.format_markers) || (task == "code" && f.any_in(&lex.code_format_markers));
+            let has_format = f.any_in(&lex.format_markers)
+                || (task == "code" && f.any_in(&lex.code_format_markers));
             if !has_format {
                 found.push(("MISSING_OUTPUT_FORMAT".into(), vec![]));
             }
-            if !f.any_in(&lex.constraint_tokens) && !f.has_digit_token() && !f.has_phrase(&lex.constraint_phrases) {
+            if !f.any_in(&lex.constraint_tokens)
+                && !f.has_digit_token()
+                && !f.has_phrase(&lex.constraint_phrases)
+            {
                 found.push(("MISSING_CONSTRAINTS".into(), vec![]));
             }
         }
@@ -455,10 +536,17 @@ fn detect(text: &str, lex: &Lexicon) -> (Features, Found) {
             && !f.has_phrase(&lex.audience_phrases)
             && !f.any_in(&lex.deictic_tokens)
         {
-            let topic: Vec<&str> =
-                f.tokens.iter().filter(|t| !lex.content_exclude.contains(*t)).map(String::as_str).collect();
+            let topic: Vec<&str> = f
+                .tokens
+                .iter()
+                .filter(|t| !lex.content_exclude.contains(*t))
+                .map(String::as_str)
+                .collect();
             if !topic.is_empty() {
-                found.push(("BROAD_REQUEST".into(), vec![("topic".into(), topic.join(" "))]));
+                found.push((
+                    "BROAD_REQUEST".into(),
+                    vec![("topic".into(), topic.join(" "))],
+                ));
             }
         }
     }
@@ -481,7 +569,11 @@ pub fn line_diff(before: &str, after: &str) -> Vec<(char, String)> {
     let mut lcs = vec![vec![0usize; lb + 1]; la + 1];
     for i in (0..la).rev() {
         for j in (0..lb).rev() {
-            lcs[i][j] = if a[i] == b[j] { lcs[i + 1][j + 1] + 1 } else { lcs[i + 1][j].max(lcs[i][j + 1]) };
+            lcs[i][j] = if a[i] == b[j] {
+                lcs[i + 1][j + 1] + 1
+            } else {
+                lcs[i + 1][j].max(lcs[i][j + 1])
+            };
         }
     }
     let mut out = Vec::new();
@@ -505,44 +597,80 @@ pub fn line_diff(before: &str, after: &str) -> Vec<(char, String)> {
 }
 
 fn xml_escape(t: &str) -> String {
-    t.replace('&', "&amp;").replace('<', "&lt;").replace('>', "&gt;")
+    t.replace('&', "&amp;")
+        .replace('<', "&lt;")
+        .replace('>', "&gt;")
 }
 
 fn render(base: &str, sections: &[(&Gap, String)], fmt: &str, meta: (i64, i64, usize)) -> String {
     match fmt {
         "markdown" => {
             let mut parts = vec![format!("## Goal\n{}", base)];
-            parts.extend(sections.iter().map(|(g, v)| format!("## {}\n{}", g.markdown_heading, v)));
+            parts.extend(
+                sections
+                    .iter()
+                    .map(|(g, v)| format!("## {}\n{}", g.markdown_heading, v)),
+            );
             parts.join("\n\n")
         }
         "xml" => {
-            let mut lines = vec!["<prompt>".to_string(), format!("  <goal>{}</goal>", xml_escape(base))];
-            lines.extend(sections.iter().map(|(g, v)| format!("  <{0}>{1}</{0}>", g.xml_tag, xml_escape(v))));
+            let mut lines = vec![
+                "<prompt>".to_string(),
+                format!("  <goal>{}</goal>", xml_escape(base)),
+            ];
+            lines.extend(
+                sections
+                    .iter()
+                    .map(|(g, v)| format!("  <{0}>{1}</{0}>", g.xml_tag, xml_escape(v))),
+            );
             lines.push("</prompt>".into());
             lines.join("\n")
         }
         "scrawl" => {
             let mut lines = vec![format!("# @intent prompt-amplifier/{}", VERSION)];
             let mut fields: Vec<(&str, &str)> = vec![("goal", base)];
-            fields.extend(sections.iter().map(|(g, v)| (g.xml_tag.as_str(), v.as_str())));
+            fields.extend(
+                sections
+                    .iter()
+                    .map(|(g, v)| (g.xml_tag.as_str(), v.as_str())),
+            );
             for (label, value) in fields {
                 for (k, row) in value.split('\n').enumerate() {
-                    lines.push(if k == 0 { format!("# {}: {}", label, row) } else { format!("#   {}", row) });
+                    lines.push(if k == 0 {
+                        format!("# {}: {}", label, row)
+                    } else {
+                        format!("#   {}", row)
+                    });
                 }
             }
             let (sc, action, gaps) = meta;
-            lines.push(format!("# @clarity score={} action={} gaps={}", sc, policy::action_name(action), gaps));
+            lines.push(format!(
+                "# @clarity score={} action={} gaps={}",
+                sc,
+                policy::action_name(action),
+                gaps
+            ));
             for (reg, val) in [("R1", sc), ("R2", action), ("R3", gaps as i64)] {
-                lines.push(format!("R9 = state.compare_and_swap({}, expected=0, new={})", reg, val));
+                lines.push(format!(
+                    "R9 = state.compare_and_swap({}, expected=0, new={})",
+                    reg, val
+                ));
             }
-            lines.extend(["yield R1", "yield R2", "yield R3", "halt"].iter().map(|x| x.to_string()));
+            lines.extend(
+                ["yield R1", "yield R2", "yield R3", "halt"]
+                    .iter()
+                    .map(|x| x.to_string()),
+            );
             lines.join("\n")
         }
         _ => {
             if sections.is_empty() {
                 return base.to_string();
             }
-            let rows: Vec<String> = sections.iter().map(|(g, v)| format!("{}: {}", g.plain_label, v)).collect();
+            let rows: Vec<String> = sections
+                .iter()
+                .map(|(g, v)| format!("{}: {}", g.plain_label, v))
+                .collect();
             format!("{}\n\n{}", base, rows.join("\n"))
         }
     }
@@ -553,10 +681,20 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
     let lex = lexicon();
     let text = normalize_newlines(prompt);
     let answer = |code: &str| -> String {
-        answers.iter().rev().find(|(k, _)| k == code).map(|(_, v)| ascii_trim(v).to_string()).unwrap_or_default()
+        answers
+            .iter()
+            .rev()
+            .find(|(k, _)| k == code)
+            .map(|(_, v)| ascii_trim(v).to_string())
+            .unwrap_or_default()
     };
     let (features, found) = detect(&text, lex);
-    let by_id = |id: i64| lex.gaps.iter().find(|g| g.id == id).expect("gap ids 1-8 in lexicon");
+    let by_id = |id: i64| {
+        lex.gaps
+            .iter()
+            .find(|g| g.id == id)
+            .expect("gap ids 1-8 in lexicon")
+    };
     let mut flags = [false; policy::GAP_COUNT];
     for (i, slot) in flags.iter_mut().enumerate() {
         let code = &by_id(i as i64 + 1).code;
@@ -580,16 +718,27 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
     for id in &ordered {
         let g = by_id(*id);
         let subs = &found.iter().find(|(c, _)| *c == g.code).expect("found").1;
-        let get = |k: &str| subs.iter().find(|(key, _)| key == k).map(|(_, v)| v.clone());
+        let get = |k: &str| {
+            subs.iter()
+                .find(|(key, _)| key == k)
+                .map(|(_, v)| v.clone())
+        };
         built.push(Built {
             gap: g,
             why: fill(&g.why, subs),
             question: fill(&g.question, subs),
             placeholder: fill(&g.placeholder, subs),
-            evidence: get("word").or_else(|| get("pairs")).or_else(|| get("topic")).unwrap_or_default(),
+            evidence: get("word")
+                .or_else(|| get("pairs"))
+                .or_else(|| get("topic"))
+                .unwrap_or_default(),
         });
     }
-    let shown: Vec<&Built> = if show == 1 { built.iter().collect() } else { Vec::new() };
+    let shown: Vec<&Built> = if show == 1 {
+        built.iter().collect()
+    } else {
+        Vec::new()
+    };
     let gap_json: Vec<Json> = shown
         .iter()
         .map(|b| {
@@ -601,7 +750,10 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
                 ("title", s(&b.gap.title)),
                 ("why", s(&b.why)),
                 ("question", s(&b.question)),
-                ("fix", Json::Str(format!("{}: {}", b.gap.plain_label, b.placeholder))),
+                (
+                    "fix",
+                    Json::Str(format!("{}: {}", b.gap.plain_label, b.placeholder)),
+                ),
                 ("placeholder", s(&b.placeholder)),
                 ("evidence", s(&b.evidence)),
             ])
@@ -610,7 +762,13 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
     let questions: Vec<Json> = shown
         .iter()
         .take(budget as usize)
-        .map(|b| obj(vec![("code", s(&b.gap.code)), ("question", s(&b.question)), ("answer", Json::Str(answer(&b.gap.code)))]))
+        .map(|b| {
+            obj(vec![
+                ("code", s(&b.gap.code)),
+                ("question", s(&b.question)),
+                ("answer", Json::Str(answer(&b.gap.code))),
+            ])
+        })
         .collect();
     let selected: Vec<&&Built> = match mode {
         0 => Vec::new(),
@@ -621,7 +779,14 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
     for code in &lex.section_order {
         if let Some(b) = selected.iter().find(|b| &b.gap.code == code) {
             let a = answer(code);
-            sections.push((b.gap, if a.is_empty() { b.placeholder.clone() } else { a }));
+            sections.push((
+                b.gap,
+                if a.is_empty() {
+                    b.placeholder.clone()
+                } else {
+                    a
+                },
+            ));
         }
     }
     let base = ascii_trim(&text);
@@ -631,13 +796,31 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
         render(base, &sections, fmt_name, (clarity, action, built.len()))
     };
     let chars = text.chars().count() as i64;
-    let diff: Vec<Json> =
-        line_diff(&text, &amplified).into_iter().map(|(op, t)| obj(vec![("op", Json::Str(op.to_string())), ("text", Json::Str(t))])).collect();
-    let suppressed: Vec<Json> = if show == 1 { vec![] } else { built.iter().map(|b| s(&b.gap.code)).collect() };
+    let diff: Vec<Json> = line_diff(&text, &amplified)
+        .into_iter()
+        .map(|(op, t)| {
+            obj(vec![
+                ("op", Json::Str(op.to_string())),
+                ("text", Json::Str(t)),
+            ])
+        })
+        .collect();
+    let suppressed: Vec<Json> = if show == 1 {
+        vec![]
+    } else {
+        built.iter().map(|b| s(&b.gap.code)).collect()
+    };
     obj(vec![
         ("engine_version", s(VERSION)),
         ("prompt", Json::Str(text.clone())),
-        ("stats", obj(vec![("chars", n(chars)), ("words", n(count_words(&text) as i64)), ("tokens_est", n((chars + 3) / 4))])),
+        (
+            "stats",
+            obj(vec![
+                ("chars", n(chars)),
+                ("words", n(count_words(&text) as i64)),
+                ("tokens_est", n((chars + 3) / 4)),
+            ]),
+        ),
         ("task", Json::Str(features.task.clone())),
         ("clarity_score", n(clarity)),
         ("action", s(policy::action_name(action))),
@@ -656,9 +839,10 @@ pub fn analyze(prompt: &str, fmt: &str, answers: &[(String, String)]) -> Json {
 /// Answers from a JSON object {CODE: "text"}; non-string values are ignored (as in Python).
 pub fn answers_from(v: Option<&Json>) -> Vec<(String, String)> {
     match v {
-        Some(Json::Obj(items)) => {
-            items.iter().filter_map(|(k, v)| v.as_str().map(|t| (k.clone(), t.to_string()))).collect()
-        }
+        Some(Json::Obj(items)) => items
+            .iter()
+            .filter_map(|(k, v)| v.as_str().map(|t| (k.clone(), t.to_string())))
+            .collect(),
         _ => Vec::new(),
     }
 }
@@ -668,19 +852,30 @@ mod tests {
     use super::*;
 
     fn codes(a: &Json) -> Vec<String> {
-        a.get("gaps").and_then(Json::as_arr).unwrap().iter().map(|g| g.get("code").unwrap().as_str().unwrap().to_string()).collect()
+        a.get("gaps")
+            .and_then(Json::as_arr)
+            .unwrap()
+            .iter()
+            .map(|g| g.get("code").unwrap().as_str().unwrap().to_string())
+            .collect()
     }
 
     #[test]
     fn tokenizes_ascii_only() {
-        assert_eq!(tokenize("Don't  STOP-now 42x"), vec!["don", "t", "stop", "now", "42x"]);
+        assert_eq!(
+            tokenize("Don't  STOP-now 42x"),
+            vec!["don", "t", "stop", "now", "42x"]
+        );
     }
 
     #[test]
     fn clear_question_passes_through_unchanged() {
         let a = analyze("What is the capital of France?", "plain", &[]);
         assert_eq!(a.get("action").unwrap().as_str(), Some("pass_through"));
-        assert_eq!(a.get("amplified").unwrap().as_str(), Some("What is the capital of France?"));
+        assert_eq!(
+            a.get("amplified").unwrap().as_str(),
+            Some("What is the capital of France?")
+        );
         assert_eq!(a.get("changed"), Some(&Json::Bool(false)));
     }
 
@@ -688,13 +883,21 @@ mod tests {
     fn vague_fragment_is_amplified() {
         let a = analyze("Make it better", "plain", &[]);
         assert_eq!(a.get("clarity_score").unwrap().as_i64(), Some(50));
-        assert_eq!(codes(&a), vec!["MISSING_GOAL", "VAGUE_VERBS_OR_QUANTIFIERS"]);
+        assert_eq!(
+            codes(&a),
+            vec!["MISSING_GOAL", "VAGUE_VERBS_OR_QUANTIFIERS"]
+        );
     }
 
     fn all_codes(a: &Json) -> Vec<String> {
         let mut result = codes(a);
         if let Some(suppressed) = a.get("suppressed_gaps").and_then(Json::as_arr) {
-            result.extend(suppressed.iter().filter_map(Json::as_str).map(str::to_string));
+            result.extend(
+                suppressed
+                    .iter()
+                    .filter_map(Json::as_str)
+                    .map(str::to_string),
+            );
         }
         result
     }
@@ -708,11 +911,18 @@ mod tests {
         ] {
             let a = analyze(prompt, "plain", &[]);
             assert!(codes(&a).contains(&"BROAD_REQUEST".to_string()), "{prompt}");
-            assert_ne!(a.get("action").unwrap().as_str(), Some("pass_through"), "{prompt}");
+            assert_ne!(
+                a.get("action").unwrap().as_str(),
+                Some("pass_through"),
+                "{prompt}"
+            );
         }
         let a = analyze("Tell me everything about history.", "plain", &[]);
         assert_eq!(a.get("clarity_score").unwrap().as_i64(), Some(85));
-        assert_eq!(evidence(&a, "BROAD_REQUEST").as_deref(), Some("everything history"));
+        assert_eq!(
+            evidence(&a, "BROAD_REQUEST").as_deref(),
+            Some("everything history")
+        );
     }
 
     #[test]
@@ -725,7 +935,10 @@ mod tests {
             "What is the capital of France?",
         ] {
             let a = analyze(prompt, "plain", &[]);
-            assert!(!all_codes(&a).contains(&"BROAD_REQUEST".to_string()), "{prompt}");
+            assert!(
+                !all_codes(&a).contains(&"BROAD_REQUEST".to_string()),
+                "{prompt}"
+            );
         }
     }
 
@@ -742,25 +955,57 @@ mod tests {
         ]);
         for prompt in prompts {
             let a = analyze(&prompt, "plain", &[]);
-            assert!(!all_codes(&a).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()), "{prompt}");
-            assert_eq!(a.get("action").unwrap().as_str(), Some("pass_through"), "{prompt}");
+            assert!(
+                !all_codes(&a).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()),
+                "{prompt}"
+            );
+            assert_eq!(
+                a.get("action").unwrap().as_str(),
+                Some("pass_through"),
+                "{prompt}"
+            );
         }
     }
 
     #[test]
     fn transformed_greetings_ending_in_question_mark_are_not_vague() {
-        let mut prompts = vec!["Translate into French: Good morning, where is the train station?".to_string()];
-        for command in ["Translate", "Convert", "Transcribe", "Transliterate", "Proofread", "Spellcheck"] {
+        let mut prompts =
+            vec!["Translate into French: Good morning, where is the train station?".to_string()];
+        for command in [
+            "Translate",
+            "Convert",
+            "Transcribe",
+            "Transliterate",
+            "Proofread",
+            "Spellcheck",
+        ] {
             for greeting in ["morning", "afternoon", "evening", "night", "day"] {
-                prompts.push(format!("{command}: Good {greeting}, where is the train station?"));
+                prompts.push(format!(
+                    "{command}: Good {greeting}, where is the train station?"
+                ));
             }
         }
         for prompt in prompts {
             let a = analyze(&prompt, "plain", &[]);
-            assert_eq!(a.get("task").unwrap().as_str(), Some("question"), "{prompt}");
-            assert!(!all_codes(&a).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()), "{prompt}");
-            assert_eq!(a.get("clarity_score").unwrap().as_i64(), Some(100), "{prompt}");
-            assert_eq!(a.get("action").unwrap().as_str(), Some("pass_through"), "{prompt}");
+            assert_eq!(
+                a.get("task").unwrap().as_str(),
+                Some("question"),
+                "{prompt}"
+            );
+            assert!(
+                !all_codes(&a).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()),
+                "{prompt}"
+            );
+            assert_eq!(
+                a.get("clarity_score").unwrap().as_i64(),
+                Some(100),
+                "{prompt}"
+            );
+            assert_eq!(
+                a.get("action").unwrap().as_str(),
+                Some("pass_through"),
+                "{prompt}"
+            );
         }
     }
 
@@ -772,14 +1017,25 @@ mod tests {
             ("Write a good morning message?", "good"),
             ("Good morning, where is the train station?", "good"),
             ("Translate good advice into French?", "good"),
-            ("Translate into French: Good morning, where is the interesting station?", "interesting"),
-            ("Translate Python code: Good morning, where is the station?", "good"),
+            (
+                "Translate into French: Good morning, where is the interesting station?",
+                "interesting",
+            ),
+            (
+                "Translate Python code: Good morning, where is the station?",
+                "good",
+            ),
         ] {
             let a = analyze(prompt, "plain", &[]);
-            assert_eq!(evidence(&a, "VAGUE_VERBS_OR_QUANTIFIERS").as_deref(), Some(word), "{prompt}");
+            assert_eq!(
+                evidence(&a, "VAGUE_VERBS_OR_QUANTIFIERS").as_deref(),
+                Some(word),
+                "{prompt}"
+            );
         }
         for prompt in ["", "?"] {
-            assert!(!all_codes(&analyze(prompt, "plain", &[])).contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()));
+            assert!(!all_codes(&analyze(prompt, "plain", &[]))
+                .contains(&"VAGUE_VERBS_OR_QUANTIFIERS".to_string()));
         }
     }
 
@@ -789,28 +1045,54 @@ mod tests {
             ("Write a good story", "good"),
             ("Write a good morning", "good"),
             ("Translate good advice into French.", "good"),
-            ("Translate good morning and make it interesting into French.", "interesting"),
+            (
+                "Translate good morning and make it interesting into French.",
+                "interesting",
+            ),
         ] {
             let a = analyze(prompt, "plain", &[]);
-            assert_eq!(evidence(&a, "VAGUE_VERBS_OR_QUANTIFIERS").as_deref(), Some(word), "{prompt}");
+            assert_eq!(
+                evidence(&a, "VAGUE_VERBS_OR_QUANTIFIERS").as_deref(),
+                Some(word),
+                "{prompt}"
+            );
         }
     }
 
     #[test]
     fn conflicts_are_detected() {
-        let a = analyze("Give me a brief but exhaustive overview of quantum computing for beginners.", "plain", &[]);
+        let a = analyze(
+            "Give me a brief but exhaustive overview of quantum computing for beginners.",
+            "plain",
+            &[],
+        );
         assert!(codes(&a).contains(&"CONFLICTING_INSTRUCTIONS".to_string()));
     }
 
     #[test]
     fn answers_replace_placeholders() {
         let ans = vec![("MISSING_OUTPUT_FORMAT".to_string(), " a table ".to_string())];
-        let a = analyze("Write a blog post about remote work productivity tips", "plain", &ans);
-        assert!(a.get("amplified").unwrap().as_str().unwrap().ends_with("Output: a table"));
+        let a = analyze(
+            "Write a blog post about remote work productivity tips",
+            "plain",
+            &ans,
+        );
+        assert!(a
+            .get("amplified")
+            .unwrap()
+            .as_str()
+            .unwrap()
+            .ends_with("Output: a table"));
     }
 
     fn evidence(a: &Json, code: &str) -> Option<String> {
-        a.get("gaps")?.as_arr()?.iter().find(|g| g.get("code").and_then(Json::as_str) == Some(code))?.get("evidence")?.as_str().map(str::to_string)
+        a.get("gaps")?
+            .as_arr()?
+            .iter()
+            .find(|g| g.get("code").and_then(Json::as_str) == Some(code))?
+            .get("evidence")?
+            .as_str()
+            .map(str::to_string)
     }
 
     #[test]
@@ -837,19 +1119,47 @@ mod tests {
 
     #[test]
     fn boundary_aware_and_numeric_conflicts() {
-        let a = analyze("Write a function in Python that parses ISO dates, with no code comments", "plain", &[]);
+        let a = analyze(
+            "Write a function in Python that parses ISO dates, with no code comments",
+            "plain",
+            &[],
+        );
         assert!(!codes(&a).contains(&"CONFLICTING_INSTRUCTIONS".to_string()));
-        let b = analyze("Without writing any code, implement a binary search in Rust.", "plain", &[]);
-        assert!(evidence(&b, "CONFLICTING_INSTRUCTIONS").unwrap().contains("without writing any code"));
-        let c = analyze("Write a short story, at least 5000 words, about a lighthouse keeper.", "plain", &[]);
-        assert!(evidence(&c, "CONFLICTING_INSTRUCTIONS").unwrap().contains("5000 words"));
-        let d = analyze("Write a short 500-word story about a fox for kids.", "plain", &[]);
+        let b = analyze(
+            "Without writing any code, implement a binary search in Rust.",
+            "plain",
+            &[],
+        );
+        assert!(evidence(&b, "CONFLICTING_INSTRUCTIONS")
+            .unwrap()
+            .contains("without writing any code"));
+        let c = analyze(
+            "Write a short story, at least 5000 words, about a lighthouse keeper.",
+            "plain",
+            &[],
+        );
+        assert!(evidence(&c, "CONFLICTING_INSTRUCTIONS")
+            .unwrap()
+            .contains("5000 words"));
+        let d = analyze(
+            "Write a short 500-word story about a fox for kids.",
+            "plain",
+            &[],
+        );
         assert!(!codes(&d).contains(&"CONFLICTING_INSTRUCTIONS".to_string()));
     }
 
     #[test]
     fn diff_marks_added_lines() {
         let d = line_diff("a\nb", "a\nb\n\nc");
-        assert_eq!(d, vec![(' ', "a".into()), (' ', "b".into()), ('+', "".into()), ('+', "c".into())]);
+        assert_eq!(
+            d,
+            vec![
+                (' ', "a".into()),
+                (' ', "b".into()),
+                ('+', "".into()),
+                ('+', "c".into())
+            ]
+        );
     }
 }

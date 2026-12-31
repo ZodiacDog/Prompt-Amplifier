@@ -37,10 +37,34 @@ usage:
 global: --store PATH (default $PROMPT_AMPLIFIER_STORE or ~/.prompt-amplifier/library.json), --version";
 
 const VALUE_FLAGS: [&str; 18] = [
-    "-f", "--file", "--format", "--answer", "--fail-under", "--ai-endpoint", "--ai-model", "--ai-key", "--store", "-q",
-    "--query", "--folder", "--tag", "--sort", "--title", "--body", "--tags", "--var",
+    "-f",
+    "--file",
+    "--format",
+    "--answer",
+    "--fail-under",
+    "--ai-endpoint",
+    "--ai-model",
+    "--ai-key",
+    "--store",
+    "-q",
+    "--query",
+    "--folder",
+    "--tag",
+    "--sort",
+    "--title",
+    "--body",
+    "--tags",
+    "--var",
 ];
-const MORE_VALUE_FLAGS: [&str; 7] = ["-o", "--output", "--mode", "--host", "--port", "--suite", "--iterations"];
+const MORE_VALUE_FLAGS: [&str; 7] = [
+    "-o",
+    "--output",
+    "--mode",
+    "--host",
+    "--port",
+    "--suite",
+    "--iterations",
+];
 
 struct Args {
     pos: Vec<String>,
@@ -56,7 +80,9 @@ impl Args {
             if let Some((k, v)) = a.split_once('=').filter(|(k, _)| k.starts_with("--")) {
                 flags.push((k.to_string(), v.to_string()));
             } else if VALUE_FLAGS.contains(&a.as_str()) || MORE_VALUE_FLAGS.contains(&a.as_str()) {
-                let v = argv.get(i + 1).ok_or_else(|| format!("{} needs a value", a))?;
+                let v = argv
+                    .get(i + 1)
+                    .ok_or_else(|| format!("{} needs a value", a))?;
                 flags.push((a.clone(), v.clone()));
                 i += 1;
             } else if a.starts_with('-') && a.len() > 1 {
@@ -69,10 +95,18 @@ impl Args {
         Ok(Args { pos, flags })
     }
     fn get(&self, names: &[&str]) -> Option<String> {
-        self.flags.iter().rev().find(|(k, _)| names.contains(&k.as_str())).map(|(_, v)| v.clone())
+        self.flags
+            .iter()
+            .rev()
+            .find(|(k, _)| names.contains(&k.as_str()))
+            .map(|(_, v)| v.clone())
     }
     fn all(&self, name: &str) -> Vec<String> {
-        self.flags.iter().filter(|(k, _)| k == name).map(|(_, v)| v.clone()).collect()
+        self.flags
+            .iter()
+            .filter(|(k, _)| k == name)
+            .map(|(_, v)| v.clone())
+            .collect()
     }
     fn has(&self, name: &str) -> bool {
         self.flags.iter().any(|(k, _)| k == name)
@@ -92,7 +126,9 @@ fn read_prompt(a: &Args, skip: usize) -> Result<String, String> {
     }
     if !std::io::stdin().is_terminal() {
         let mut t = String::new();
-        std::io::stdin().read_to_string(&mut t).map_err(|e| e.to_string())?;
+        std::io::stdin()
+            .read_to_string(&mut t)
+            .map_err(|e| e.to_string())?;
         return Ok(t);
     }
     Err("give the prompt as an argument, with -f FILE, or on stdin".into())
@@ -101,7 +137,11 @@ fn read_prompt(a: &Args, skip: usize) -> Result<String, String> {
 fn answers(a: &Args) -> Result<Vec<(String, String)>, String> {
     a.all("--answer")
         .into_iter()
-        .map(|p| p.split_once('=').map(|(c, t)| (c.trim().to_ascii_uppercase(), t.to_string())).ok_or(format!("--answer needs CODE=TEXT, got '{}'", p)))
+        .map(|p| {
+            p.split_once('=')
+                .map(|(c, t)| (c.trim().to_ascii_uppercase(), t.to_string()))
+                .ok_or(format!("--answer needs CODE=TEXT, got '{}'", p))
+        })
         .collect()
 }
 
@@ -110,7 +150,10 @@ fn fmt_arg(a: &Args) -> Result<String, String> {
     if analyzer::FORMATS.contains(&f.as_str()) {
         Ok(f)
     } else {
-        Err(format!("--format must be one of {}", analyzer::FORMATS.join(", ")))
+        Err(format!(
+            "--format must be one of {}",
+            analyzer::FORMATS.join(", ")
+        ))
     }
 }
 
@@ -125,20 +168,45 @@ fn report(a: &Json, show_amplified: bool) {
         st(a, "action").replace('_', " ").to_uppercase(),
         st(a, "task")
     );
-    let sup = a.get("suppressed_gaps").map(Json::str_list).unwrap_or_default();
+    let sup = a
+        .get("suppressed_gaps")
+        .map(Json::str_list)
+        .unwrap_or_default();
     if !sup.is_empty() {
-        println!("  (zero-nag: {} minor note(s) suppressed: {})", sup.len(), sup.join(", "));
+        println!(
+            "  (zero-nag: {} minor note(s) suppressed: {})",
+            sup.len(),
+            sup.join(", ")
+        );
     }
     for g in a.get("gaps").and_then(Json::as_arr).into_iter().flatten() {
-        println!("  [{}] {}: {}", st(g, "severity"), st(g, "code"), st(g, "why"));
+        println!(
+            "  [{}] {}: {}",
+            st(g, "severity"),
+            st(g, "code"),
+            st(g, "why")
+        );
         println!("         fix: {}", st(g, "fix"));
     }
-    let qs = a.get("questions").and_then(Json::as_arr).cloned().unwrap_or_default();
+    let qs = a
+        .get("questions")
+        .and_then(Json::as_arr)
+        .cloned()
+        .unwrap_or_default();
     if !qs.is_empty() {
         println!("Questions:");
         for (i, q) in qs.iter().enumerate() {
             let ans = st(q, "answer");
-            println!("  {}. {}{}", i + 1, st(q, "question"), if ans.is_empty() { String::new() } else { format!("  -> {}", ans) });
+            println!(
+                "  {}. {}{}",
+                i + 1,
+                st(q, "question"),
+                if ans.is_empty() {
+                    String::new()
+                } else {
+                    format!("  -> {}", ans)
+                }
+            );
         }
     }
     if show_amplified {
@@ -159,7 +227,11 @@ fn run(argv: Vec<String>) -> Result<i32, String> {
     }
     if a.has("--help") || a.has("-h") || a.pos.is_empty() {
         println!("{}", USAGE);
-        return Ok(if a.pos.is_empty() && !a.has("--help") && !a.has("-h") { 2 } else { 0 });
+        return Ok(if a.pos.is_empty() && !a.has("--help") && !a.has("-h") {
+            2
+        } else {
+            0
+        });
     }
     let store = a.get(&["--store"]);
     let json_out = a.has("--json");
@@ -171,16 +243,30 @@ fn run(argv: Vec<String>) -> Result<i32, String> {
             } else {
                 report(&r, true);
             }
-            let fail = a.get(&["--fail-under"]).map(|x| x.parse::<i64>().map_err(|_| "--fail-under needs a number")).transpose()?;
-            Ok(i32::from(fail.is_some_and(|f| r.get("clarity_score").and_then(Json::as_i64).unwrap_or(0) < f)))
+            let fail = a
+                .get(&["--fail-under"])
+                .map(|x| x.parse::<i64>().map_err(|_| "--fail-under needs a number"))
+                .transpose()?;
+            Ok(i32::from(fail.is_some_and(|f| {
+                r.get("clarity_score").and_then(Json::as_i64).unwrap_or(0) < f
+            })))
         }
         "amplify" => {
             let prompt = read_prompt(&a, 1)?;
             let mut r = analyzer::analyze(&prompt, &fmt_arg(&a)?, &answers(&a)?);
             if a.has("--ai-rewrite") {
-                let endpoint = a.get(&["--ai-endpoint"]).or_else(|| std::env::var("PROMPT_AMPLIFIER_AI_ENDPOINT").ok()).ok_or("--ai-rewrite needs --ai-endpoint")?;
-                let model = a.get(&["--ai-model"]).or_else(|| std::env::var("PROMPT_AMPLIFIER_AI_MODEL").ok()).unwrap_or_else(|| "llama3.1".into());
-                let key = a.get(&["--ai-key"]).or_else(|| std::env::var("PROMPT_AMPLIFIER_AI_KEY").ok()).unwrap_or_default();
+                let endpoint = a
+                    .get(&["--ai-endpoint"])
+                    .or_else(|| std::env::var("PROMPT_AMPLIFIER_AI_ENDPOINT").ok())
+                    .ok_or("--ai-rewrite needs --ai-endpoint")?;
+                let model = a
+                    .get(&["--ai-model"])
+                    .or_else(|| std::env::var("PROMPT_AMPLIFIER_AI_MODEL").ok())
+                    .unwrap_or_else(|| "llama3.1".into());
+                let key = a
+                    .get(&["--ai-key"])
+                    .or_else(|| std::env::var("PROMPT_AMPLIFIER_AI_KEY").ok())
+                    .unwrap_or_default();
                 match ai::ai_rewrite(&prompt, &r, &endpoint, &model, &key) {
                     Ok(t) => r.set("ai_rewrite", Json::Str(t)),
                     Err(e) => {
@@ -192,7 +278,11 @@ fn run(argv: Vec<String>) -> Result<i32, String> {
             if json_out {
                 print_json(&r);
             } else {
-                let out = r.get("ai_rewrite").and_then(Json::as_str).map(str::to_string).unwrap_or_else(|| st(&r, "amplified"));
+                let out = r
+                    .get("ai_rewrite")
+                    .and_then(Json::as_str)
+                    .map(str::to_string)
+                    .unwrap_or_else(|| st(&r, "amplified"));
                 println!("{}", out);
             }
             Ok(0)
@@ -203,7 +293,11 @@ fn run(argv: Vec<String>) -> Result<i32, String> {
             let fmt = fmt_arg(&a)?;
             let first = analyzer::analyze(&prompt, &fmt, &[]);
             report(&first, false);
-            let qs = first.get("questions").and_then(Json::as_arr).cloned().unwrap_or_default();
+            let qs = first
+                .get("questions")
+                .and_then(Json::as_arr)
+                .cloned()
+                .unwrap_or_default();
             let mut ans = Vec::new();
             let interactive = std::io::stdin().is_terminal();
             if !qs.is_empty() && (from_arg || interactive) {
@@ -244,14 +338,23 @@ fn run(argv: Vec<String>) -> Result<i32, String> {
                 print_json(&chips);
             } else {
                 for c in chips.as_arr().into_iter().flatten() {
-                    println!("{:<16} {:<34} {}", st(c, "id"), st(c, "label"), st(c, "text"));
+                    println!(
+                        "{:<16} {:<34} {}",
+                        st(c, "id"),
+                        st(c, "label"),
+                        st(c, "text")
+                    );
                 }
             }
             Ok(0)
         }
         "serve" => {
             let host = a.get(&["--host"]).unwrap_or_else(|| "127.0.0.1".into());
-            let port: u16 = a.get(&["--port"]).unwrap_or_else(|| "8765".into()).parse().map_err(|_| "--port needs a number")?;
+            let port: u16 = a
+                .get(&["--port"])
+                .unwrap_or_else(|| "8765".into())
+                .parse()
+                .map_err(|_| "--port needs a number")?;
             server::serve(&host, port, store.as_deref())?;
             Ok(0)
         }
@@ -267,20 +370,46 @@ fn run(argv: Vec<String>) -> Result<i32, String> {
                 let (prompt, fmt, ans) = match &item {
                     Json::Str(p) => (p.clone(), "plain".to_string(), vec![]),
                     _ => (
-                        item.get("prompt").and_then(Json::as_str).unwrap_or("").to_string(),
-                        item.get("format").and_then(Json::as_str).unwrap_or("plain").to_string(),
+                        item.get("prompt")
+                            .and_then(Json::as_str)
+                            .unwrap_or("")
+                            .to_string(),
+                        item.get("format")
+                            .and_then(Json::as_str)
+                            .unwrap_or("plain")
+                            .to_string(),
                         analyzer::answers_from(item.get("answers")),
                     ),
                 };
-                writeln!(out, "{}", analyzer::analyze(&prompt, &fmt, &ans).to_compact()).map_err(|e| e.to_string())?;
+                writeln!(
+                    out,
+                    "{}",
+                    analyzer::analyze(&prompt, &fmt, &ans).to_compact()
+                )
+                .map_err(|e| e.to_string())?;
             }
             Ok(0)
         }
         "bench" => {
-            let suite_path = a.get(&["--suite"]).unwrap_or_else(|| "benchmarks/eval_suite.json".into());
-            let iterations: usize = a.get(&["--iterations"]).unwrap_or_else(|| "200".into()).parse().map_err(|_| "--iterations needs a number")?;
-            let suite = json::parse(&std::fs::read_to_string(&suite_path).map_err(|e| format!("{}: {}", suite_path, e))?)?;
-            let prompts: Vec<String> = suite.get("cases").and_then(Json::as_arr).into_iter().flatten().map(|c| st(c, "prompt")).collect();
+            let suite_path = a
+                .get(&["--suite"])
+                .unwrap_or_else(|| "benchmarks/eval_suite.json".into());
+            let iterations: usize = a
+                .get(&["--iterations"])
+                .unwrap_or_else(|| "200".into())
+                .parse()
+                .map_err(|_| "--iterations needs a number")?;
+            let suite = json::parse(
+                &std::fs::read_to_string(&suite_path)
+                    .map_err(|e| format!("{}: {}", suite_path, e))?,
+            )?;
+            let prompts: Vec<String> = suite
+                .get("cases")
+                .and_then(Json::as_arr)
+                .into_iter()
+                .flatten()
+                .map(|c| st(c, "prompt"))
+                .collect();
             for p in &prompts {
                 std::hint::black_box(analyzer::analyze(p, "plain", &[]));
             }
@@ -313,7 +442,11 @@ fn run(argv: Vec<String>) -> Result<i32, String> {
 }
 
 fn cmd_library(a: &Args, store: Option<&str>, json_out: bool) -> Result<i32, String> {
-    let op = a.pos.get(1).map(String::as_str).ok_or("library needs list, add, show, delete, export or import")?;
+    let op = a
+        .pos
+        .get(1)
+        .map(String::as_str)
+        .ok_or("library needs list, add, show, delete, export or import")?;
     let mut lib = Library::open(store)?;
     match op {
         "list" => {
@@ -329,10 +462,27 @@ fn cmd_library(a: &Args, store: Option<&str>, json_out: bool) -> Result<i32, Str
                 print_json(&Json::Arr(items.iter().map(|p| p.public()).collect()));
             } else {
                 for p in &items {
-                    let tags = if p.tags.is_empty() { String::new() } else { format!("  [{}]", p.tags.join(", ")) };
-                    println!("{} {:<16} {:<12} {}  (used {}x){}", if p.favorite { '*' } else { ' ' }, p.id, p.folder, p.title, p.uses, tags);
+                    let tags = if p.tags.is_empty() {
+                        String::new()
+                    } else {
+                        format!("  [{}]", p.tags.join(", "))
+                    };
+                    println!(
+                        "{} {:<16} {:<12} {}  (used {}x){}",
+                        if p.favorite { '*' } else { ' ' },
+                        p.id,
+                        p.folder,
+                        p.title,
+                        p.uses,
+                        tags
+                    );
                 }
-                println!("{} of {} prompt(s) · {}", items.len(), lib.prompts.len(), lib.path.display());
+                println!(
+                    "{} of {} prompt(s) · {}",
+                    items.len(),
+                    lib.prompts.len(),
+                    lib.path.display()
+                );
             }
         }
         "add" => {
@@ -343,7 +493,9 @@ fn cmd_library(a: &Args, store: Option<&str>, json_out: bool) -> Result<i32, Str
                 b
             } else if !std::io::stdin().is_terminal() {
                 let mut t = String::new();
-                std::io::stdin().read_to_string(&mut t).map_err(|e| e.to_string())?;
+                std::io::stdin()
+                    .read_to_string(&mut t)
+                    .map_err(|e| e.to_string())?;
                 t
             } else {
                 return Err("give --body, --file, or the body on stdin".into());
@@ -351,7 +503,10 @@ fn cmd_library(a: &Args, store: Option<&str>, json_out: bool) -> Result<i32, Str
             let fields = json::obj(vec![
                 ("title", Json::Str(title)),
                 ("body", Json::Str(body)),
-                ("folder", Json::Str(a.get(&["--folder"]).unwrap_or_else(|| "General".into()))),
+                (
+                    "folder",
+                    Json::Str(a.get(&["--folder"]).unwrap_or_else(|| "General".into())),
+                ),
                 ("tags", Json::Str(a.get(&["--tags"]).unwrap_or_default())),
                 ("favorite", Json::Bool(a.has("--favorite"))),
                 ("format", Json::Str(fmt_arg(a)?)),
@@ -366,15 +521,32 @@ fn cmd_library(a: &Args, store: Option<&str>, json_out: bool) -> Result<i32, Str
         "show" => {
             let id = a.pos.get(2).ok_or("show needs an id")?;
             let rec = lib.get(id)?.clone();
-            let vals: Vec<(String, String)> =
-                a.all("--var").iter().map(|v| v.split_once('=').map(|(k, x)| (k.to_string(), x.to_string())).unwrap_or((v.clone(), String::new()))).collect();
+            let vals: Vec<(String, String)> = a
+                .all("--var")
+                .iter()
+                .map(|v| {
+                    v.split_once('=')
+                        .map(|(k, x)| (k.to_string(), x.to_string()))
+                        .unwrap_or((v.clone(), String::new()))
+                })
+                .collect();
             let rendered = library::render_template(&rec.body, &vals);
             if json_out {
                 let mut v = rec.public();
                 v.set("rendered", Json::Str(rendered));
                 print_json(&v);
             } else {
-                println!("# {}  ({}; tags: {}; used {}x)", rec.title, rec.folder, if rec.tags.is_empty() { "-".into() } else { rec.tags.join(", ") }, rec.uses);
+                println!(
+                    "# {}  ({}; tags: {}; used {}x)",
+                    rec.title,
+                    rec.folder,
+                    if rec.tags.is_empty() {
+                        "-".into()
+                    } else {
+                        rec.tags.join(", ")
+                    },
+                    rec.uses
+                );
                 let vars = library::variables(&rec.body);
                 if !vars.is_empty() {
                     println!("# variables: {}", vars.join(", "));
@@ -388,7 +560,11 @@ fn cmd_library(a: &Args, store: Option<&str>, json_out: bool) -> Result<i32, Str
             println!("deleted {}", id);
         }
         "export" => {
-            let data = if a.get(&["--format"]).as_deref() == Some("markdown") { lib.export_markdown() } else { lib.export_json() };
+            let data = if a.get(&["--format"]).as_deref() == Some("markdown") {
+                lib.export_markdown()
+            } else {
+                lib.export_json()
+            };
             if let Some(out) = a.get(&["-o", "--output"]) {
                 std::fs::write(&out, data).map_err(|e| format!("{}: {}", out, e))?;
                 println!("exported {} prompt(s) to {}", lib.prompts.len(), out);
@@ -400,13 +576,29 @@ fn cmd_library(a: &Args, store: Option<&str>, json_out: bool) -> Result<i32, Str
             let path = a.pos.get(2).ok_or("import needs a path")?;
             let content = std::fs::read_to_string(path).map_err(|e| format!("{}: {}", path, e))?;
             let lower = path.to_ascii_lowercase();
-            let fmt = a.get(&["--format"]).unwrap_or_else(|| if lower.ends_with(".md") || lower.ends_with(".markdown") { "markdown".into() } else { "json".into() });
-            let r = lib.import_data(&content, &fmt, &a.get(&["--mode"]).unwrap_or_else(|| "merge".into()))?;
+            let fmt = a.get(&["--format"]).unwrap_or_else(|| {
+                if lower.ends_with(".md") || lower.ends_with(".markdown") {
+                    "markdown".into()
+                } else {
+                    "json".into()
+                }
+            });
+            let r = lib.import_data(
+                &content,
+                &fmt,
+                &a.get(&["--mode"]).unwrap_or_else(|| "merge".into()),
+            )?;
             if json_out {
                 print_json(&r);
             } else {
                 let g = |k: &str| r.get(k).and_then(Json::as_i64).unwrap_or(0);
-                println!("imported {} ({} new, {} updated); {} total", g("imported"), g("added"), g("updated"), g("total"));
+                println!(
+                    "imported {} ({} new, {} updated); {} total",
+                    g("imported"),
+                    g("added"),
+                    g("updated"),
+                    g("total")
+                );
             }
         }
         other => return Err(format!("unknown library command '{}'", other)),

@@ -59,7 +59,9 @@ impl Prompt {
 }
 
 pub fn now_iso() -> String {
-    let d = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+    let d = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .unwrap_or_default();
     let secs = d.as_secs() as i64;
     let (days, rem) = (secs.div_euclid(86_400), secs.rem_euclid(86_400));
     // civil_from_days (Howard Hinnant)
@@ -87,7 +89,12 @@ pub fn now_iso() -> String {
 pub fn new_id() -> String {
     static COUNTER: AtomicU64 = AtomicU64::new(0);
     let mut h = RandomState::new().build_hasher();
-    h.write_u128(SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos());
+    h.write_u128(
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .unwrap_or_default()
+            .as_nanos(),
+    );
     h.write_u64(COUNTER.fetch_add(1, Ordering::Relaxed));
     h.write_u32(std::process::id());
     format!("{:016x}", h.finish())[..12].to_string()
@@ -152,7 +159,11 @@ pub fn render_template(body: &str, values: &[(String, String)]) -> String {
     let mut last = 0;
     for (start, end, name) in slots(body) {
         out.push_str(&body[last..start]);
-        match values.iter().rev().find(|(k, v)| *k == name && !v.is_empty()) {
+        match values
+            .iter()
+            .rev()
+            .find(|(k, v)| *k == name && !v.is_empty())
+        {
             Some((_, v)) => out.push_str(v),
             None => out.push_str(&body[start..end]),
         }
@@ -171,7 +182,10 @@ fn truncate(t: &str, max: usize) -> String {
 }
 
 fn valid_id(id: &str) -> bool {
-    (1..=64).contains(&id.len()) && id.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
+    (1..=64).contains(&id.len())
+        && id
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_')
 }
 
 /// Validate and normalize one prompt record (add and import), like library.sanitize in Python.
@@ -239,13 +253,22 @@ pub fn sanitize(raw: &Json, now: &str, order: i64) -> Result<Prompt, String> {
         _ => None,
     };
     let uses = int_field("uses").filter(|u| *u >= 0).unwrap_or(0);
-    let stamp = |k: &str| raw.get(k).and_then(Json::as_str).map(str::to_string).unwrap_or_else(|| now.to_string());
+    let stamp = |k: &str| {
+        raw.get(k)
+            .and_then(Json::as_str)
+            .map(str::to_string)
+            .unwrap_or_else(|| now.to_string())
+    };
     let folder = truncate(&squeeze(&folder), 80);
     Ok(Prompt {
         id,
         title,
         body,
-        folder: if folder.is_empty() { "General".into() } else { folder },
+        folder: if folder.is_empty() {
+            "General".into()
+        } else {
+            folder
+        },
         tags,
         favorite: raw.get("favorite").map(Json::truthy).unwrap_or(false),
         uses,
@@ -262,8 +285,12 @@ pub fn default_store_path() -> PathBuf {
             return PathBuf::from(p);
         }
     }
-    let home = std::env::var("HOME").or_else(|_| std::env::var("USERPROFILE")).unwrap_or_else(|_| ".".into());
-    Path::new(&home).join(".prompt-amplifier").join("library.json")
+    let home = std::env::var("HOME")
+        .or_else(|_| std::env::var("USERPROFILE"))
+        .unwrap_or_else(|_| ".".into());
+    Path::new(&home)
+        .join(".prompt-amplifier")
+        .join("library.json")
 }
 
 pub struct Library {
@@ -277,17 +304,24 @@ impl Library {
         let path = if raw.is_absolute() {
             raw
         } else {
-            std::env::current_dir().map_err(|e| e.to_string())?.join(raw)
+            std::env::current_dir()
+                .map_err(|e| e.to_string())?
+                .join(raw)
         };
         if path.exists() {
-            let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {}", path.display(), e))?;
+            let text =
+                std::fs::read_to_string(&path).map_err(|e| format!("{}: {}", path.display(), e))?;
             let data = json::parse(&text).map_err(|e| format!("{}: {}", path.display(), e))?;
             let list = data
                 .get("prompts")
                 .and_then(Json::as_arr)
                 .ok_or_else(|| format!("{} is not a Prompt Amplifier library", path.display()))?;
             let now = now_iso();
-            let prompts = list.iter().enumerate().map(|(i, p)| sanitize(p, &now, i as i64)).collect::<Result<_, _>>()?;
+            let prompts = list
+                .iter()
+                .enumerate()
+                .map(|(i, p)| sanitize(p, &now, i as i64))
+                .collect::<Result<_, _>>()?;
             Ok(Library { path, prompts })
         } else {
             let starters = json::parse(STARTERS_JSON).expect("embedded starters.json");
@@ -305,9 +339,19 @@ impl Library {
     }
 
     pub fn save(&self) -> Result<(), String> {
-        let dir = self.path.parent().map(Path::to_path_buf).unwrap_or_else(|| PathBuf::from("."));
+        let dir = self
+            .path
+            .parent()
+            .map(Path::to_path_buf)
+            .unwrap_or_else(|| PathBuf::from("."));
         std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        let doc = obj(vec![("version", n(1)), ("prompts", Json::Arr(self.prompts.iter().map(Prompt::to_json).collect()))]);
+        let doc = obj(vec![
+            ("version", n(1)),
+            (
+                "prompts",
+                Json::Arr(self.prompts.iter().map(Prompt::to_json).collect()),
+            ),
+        ]);
         let tmp = dir.join(format!(".library-{}.json", new_id()));
         std::fs::write(&tmp, doc.to_pretty() + "\n").map_err(|e| e.to_string())?;
         std::fs::rename(&tmp, &self.path).map_err(|e| {
@@ -317,7 +361,10 @@ impl Library {
     }
 
     fn index(&self, id: &str) -> Result<usize, String> {
-        self.prompts.iter().position(|p| p.id == id).ok_or_else(|| format!("no prompt with id '{}'", id))
+        self.prompts
+            .iter()
+            .position(|p| p.id == id)
+            .ok_or_else(|| format!("no prompt with id '{}'", id))
     }
 
     pub fn get(&self, id: &str) -> Result<&Prompt, String> {
@@ -348,7 +395,14 @@ impl Library {
         t
     }
 
-    pub fn list(&self, query: &str, folder: &str, tag: &str, sort: &str, favorites_only: bool) -> Result<Vec<Prompt>, String> {
+    pub fn list(
+        &self,
+        query: &str,
+        folder: &str,
+        tag: &str,
+        sort: &str,
+        favorites_only: bool,
+    ) -> Result<Vec<Prompt>, String> {
         if !SORTS.contains(&sort) {
             return Err(format!("sort must be one of {}", SORTS.join(", ")));
         }
@@ -369,11 +423,25 @@ impl Library {
             .cloned()
             .collect();
         match sort {
-            "custom" => items.sort_by(|a, b| (a.order, &a.created_at, &a.id).cmp(&(b.order, &b.created_at, &b.id))),
-            "title" => items.sort_by(|a, b| (ascii_lower(&a.title), &a.id).cmp(&(ascii_lower(&b.title), &b.id))),
-            "folder" => items.sort_by(|a, b| (ascii_lower(&a.folder), a.order, &a.id).cmp(&(ascii_lower(&b.folder), b.order, &b.id))),
+            "custom" => items.sort_by(|a, b| {
+                (a.order, &a.created_at, &a.id).cmp(&(b.order, &b.created_at, &b.id))
+            }),
+            "title" => items.sort_by(|a, b| {
+                (ascii_lower(&a.title), &a.id).cmp(&(ascii_lower(&b.title), &b.id))
+            }),
+            "folder" => items.sort_by(|a, b| {
+                (ascii_lower(&a.folder), a.order, &a.id).cmp(&(
+                    ascii_lower(&b.folder),
+                    b.order,
+                    &b.id,
+                ))
+            }),
             "most_used" => items.sort_by(|a, b| {
-                (std::cmp::Reverse(a.uses), ascii_lower(&a.title), &a.id).cmp(&(std::cmp::Reverse(b.uses), ascii_lower(&b.title), &b.id))
+                (std::cmp::Reverse(a.uses), ascii_lower(&a.title), &a.id).cmp(&(
+                    std::cmp::Reverse(b.uses),
+                    ascii_lower(&b.title),
+                    &b.id,
+                ))
             }),
             _ => items.sort_by(|a, b| b.updated_at.cmp(&a.updated_at).then(a.id.cmp(&b.id))),
         }
@@ -387,7 +455,9 @@ impl Library {
             Json::Obj(items) => Json::Obj(
                 items
                     .iter()
-                    .filter(|(k, _)| !["id", "uses", "order", "created_at", "updated_at"].contains(&k.as_str()))
+                    .filter(|(k, _)| {
+                        !["id", "uses", "order", "created_at", "updated_at"].contains(&k.as_str())
+                    })
                     .cloned()
                     .collect(),
             ),
@@ -405,10 +475,22 @@ impl Library {
     pub fn update(&mut self, id: &str, fields: &Json) -> Result<Prompt, String> {
         let i = self.index(id)?;
         let allowed = ["title", "body", "folder", "tags", "favorite", "format"];
-        let ignored = ["id", "variables", "uses", "order", "created_at", "updated_at"];
-        let Json::Obj(items) = fields else { return Err("body must be an object".into()) };
-        let mut unknown: Vec<&str> =
-            items.iter().map(|(k, _)| k.as_str()).filter(|k| !allowed.contains(k) && !ignored.contains(k)).collect();
+        let ignored = [
+            "id",
+            "variables",
+            "uses",
+            "order",
+            "created_at",
+            "updated_at",
+        ];
+        let Json::Obj(items) = fields else {
+            return Err("body must be an object".into());
+        };
+        let mut unknown: Vec<&str> = items
+            .iter()
+            .map(|(k, _)| k.as_str())
+            .filter(|k| !allowed.contains(k) && !ignored.contains(k))
+            .collect();
         if !unknown.is_empty() {
             unknown.sort();
             return Err(format!("unknown field(s): {}", unknown.join(", ")));
@@ -453,11 +535,20 @@ impl Library {
         if uniq.len() != ids.len() {
             return Err("ids must be a list of distinct prompt ids".into());
         }
-        let missing: Vec<&str> = ids.iter().filter(|x| self.index(x).is_err()).map(String::as_str).collect();
+        let missing: Vec<&str> = ids
+            .iter()
+            .filter(|x| self.index(x).is_err())
+            .map(String::as_str)
+            .collect();
         if !missing.is_empty() {
             return Err(format!("unknown id(s): {}", missing.join(", ")));
         }
-        let mut rest: Vec<Prompt> = self.prompts.iter().filter(|p| !ids.contains(&p.id)).cloned().collect();
+        let mut rest: Vec<Prompt> = self
+            .prompts
+            .iter()
+            .filter(|p| !ids.contains(&p.id))
+            .cloned()
+            .collect();
         rest.sort_by(|a, b| (a.order, &a.created_at, &a.id).cmp(&(b.order, &b.created_at, &b.id)));
         for p in self.prompts.iter_mut() {
             p.order = match ids.iter().position(|x| *x == p.id) {
@@ -475,14 +566,21 @@ impl Library {
             ("format", s("prompt-amplifier-library")),
             ("version", n(1)),
             ("exported_at", Json::Str(now_iso())),
-            ("prompts", Json::Arr(prompts.iter().map(Prompt::to_json).collect())),
+            (
+                "prompts",
+                Json::Arr(prompts.iter().map(Prompt::to_json).collect()),
+            ),
         ]);
         doc.to_pretty() + "\n"
     }
 
     pub fn export_markdown(&self) -> String {
-        let mut out: Vec<String> =
-            vec!["# Prompt Amplifier Library".into(), "".into(), "<!-- prompt-amplifier:library v1 -->".into(), "".into()];
+        let mut out: Vec<String> = vec![
+            "# Prompt Amplifier Library".into(),
+            "".into(),
+            "<!-- prompt-amplifier:library v1 -->".into(),
+            "".into(),
+        ];
         for p in self.list("", "", "", "custom", false).unwrap_or_default() {
             let mut meta = p.to_json();
             if let Json::Obj(items) = &mut meta {
@@ -499,7 +597,15 @@ impl Library {
             let tags = p.tags.join(", ");
             out.push(format!("## {}", p.title));
             out.push(String::new());
-            out.push(format!("*Folder:* {}{}", p.folder, if tags.is_empty() { String::new() } else { format!(" · *Tags:* {}", tags) }));
+            out.push(format!(
+                "*Folder:* {}{}",
+                p.folder,
+                if tags.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · *Tags:* {}", tags)
+                }
+            ));
             out.push(String::new());
             out.push(format!("{}{} -->", META_PREFIX, meta_json));
             out.push(String::new());
@@ -521,7 +627,11 @@ impl Library {
             _ => return Err("format must be 'json' or 'markdown'".into()),
         };
         let now = now_iso();
-        let clean = records.iter().enumerate().map(|(i, r)| sanitize(r, &now, i as i64)).collect::<Result<Vec<_>, _>>()?;
+        let clean = records
+            .iter()
+            .enumerate()
+            .map(|(i, r)| sanitize(r, &now, i as i64))
+            .collect::<Result<Vec<_>, _>>()?;
         if mode == "replace" {
             self.prompts.clear();
         }
@@ -551,10 +661,25 @@ impl Library {
 /// Compact JSON with no spaces (Python's separators=(",", ":")).
 fn compact_no_space(v: &Json) -> String {
     match v {
-        Json::Arr(items) => format!("[{}]", items.iter().map(compact_no_space).collect::<Vec<_>>().join(",")),
+        Json::Arr(items) => format!(
+            "[{}]",
+            items
+                .iter()
+                .map(compact_no_space)
+                .collect::<Vec<_>>()
+                .join(",")
+        ),
         Json::Obj(items) => format!(
             "{{{}}}",
-            items.iter().map(|(k, x)| format!("{}:{}", Json::Str(k.clone()).to_compact(), compact_no_space(x))).collect::<Vec<_>>().join(",")
+            items
+                .iter()
+                .map(|(k, x)| format!(
+                    "{}:{}",
+                    Json::Str(k.clone()).to_compact(),
+                    compact_no_space(x)
+                ))
+                .collect::<Vec<_>>()
+                .join(",")
         ),
         other => other.to_compact(),
     }
@@ -580,7 +705,10 @@ pub fn parse_markdown_export(content: &str) -> Result<Vec<Json>, String> {
     let mut i = 0;
     while i < lines.len() {
         let line = lines[i];
-        if line.starts_with(META_PREFIX) && line.ends_with(" -->") && line.len() >= META_PREFIX.len() + 4 {
+        if line.starts_with(META_PREFIX)
+            && line.ends_with(" -->")
+            && line.len() >= META_PREFIX.len() + 4
+        {
             let mut meta = json::parse(&line[META_PREFIX.len()..line.len() - 4])
                 .map_err(|e| format!("line {}: bad prompt metadata: {}", i + 1, e))?;
             let mut j = i + 1;
@@ -590,7 +718,10 @@ pub fn parse_markdown_export(content: &str) -> Result<Vec<Json>, String> {
             let fence_line = lines.get(j).copied().unwrap_or("");
             let ticks = fence_line.chars().take_while(|c| *c == '`').count();
             if ticks < 3 || &fence_line[ticks..] != "text" {
-                return Err(format!("line {}: expected a ```text fence after the metadata", j + 1));
+                return Err(format!(
+                    "line {}: expected a ```text fence after the metadata",
+                    j + 1
+                ));
             }
             let fence = &fence_line[..ticks];
             let mut k = j + 1;
@@ -624,16 +755,25 @@ mod tests {
         let path = temp_store("crud");
         let mut lib = Library::open(Some(&path)).unwrap();
         assert_eq!(lib.prompts.len(), 5);
-        let rec = lib.add(&json::parse(r#"{"title":"T","body":"Hi {{name}}","tags":"a, b ,a"}"#).unwrap()).unwrap();
+        let rec = lib
+            .add(&json::parse(r#"{"title":"T","body":"Hi {{name}}","tags":"a, b ,a"}"#).unwrap())
+            .unwrap();
         assert_eq!(rec.tags, vec!["a", "b"]);
         assert_eq!(rec.order, 5);
         let again = Library::open(Some(&path)).unwrap();
         assert_eq!(again.get(&rec.id).unwrap().body, "Hi {{name}}");
-        let upd = lib.update(&rec.id, &json::parse(r#"{"favorite":true}"#).unwrap()).unwrap();
+        let upd = lib
+            .update(&rec.id, &json::parse(r#"{"favorite":true}"#).unwrap())
+            .unwrap();
         assert!(upd.favorite);
-        assert!(lib.update(&rec.id, &json::parse(r#"{"bogus":1}"#).unwrap()).is_err());
+        assert!(lib
+            .update(&rec.id, &json::parse(r#"{"bogus":1}"#).unwrap())
+            .is_err());
         lib.record_use(&rec.id).unwrap();
-        assert_eq!(lib.list("", "", "", "most_used", false).unwrap()[0].id, rec.id);
+        assert_eq!(
+            lib.list("", "", "", "most_used", false).unwrap()[0].id,
+            rec.id
+        );
         lib.delete(&rec.id).unwrap();
         assert!(lib.get(&rec.id).is_err());
     }
@@ -649,19 +789,33 @@ mod tests {
     fn markdown_export_round_trips() {
         let path = temp_store("md");
         let mut lib = Library::open(Some(&path)).unwrap();
-        lib.add(&json::parse(r#"{"title":"Fences --> here","body":"a\n````\ncode\n````\n","tags":["x"]}"#).unwrap()).unwrap();
+        lib.add(
+            &json::parse(
+                r#"{"title":"Fences --> here","body":"a\n````\ncode\n````\n","tags":["x"]}"#,
+            )
+            .unwrap(),
+        )
+        .unwrap();
         let md = lib.export_markdown();
         let mut other = Library::open(Some(&temp_store("md2"))).unwrap();
         other.import_data(&md, "markdown", "replace").unwrap();
-        assert_eq!(other.prompts, lib.list("", "", "", "custom", false).unwrap());
+        assert_eq!(
+            other.prompts,
+            lib.list("", "", "", "custom", false).unwrap()
+        );
     }
 
     #[test]
     fn reorder_puts_listed_ids_first() {
         let mut lib = Library::open(Some(&temp_store("order"))).unwrap();
-        let out = lib.reorder(&["starter-plan".to_string(), "starter-explain".to_string()]).unwrap();
+        let out = lib
+            .reorder(&["starter-plan".to_string(), "starter-explain".to_string()])
+            .unwrap();
         let ids: Vec<&str> = out.iter().map(|p| p.id.as_str()).collect();
-        assert_eq!(ids[..3], ["starter-plan", "starter-explain", "starter-function"]);
+        assert_eq!(
+            ids[..3],
+            ["starter-plan", "starter-explain", "starter-function"]
+        );
         assert!(lib.reorder(&["nope".to_string()]).is_err());
     }
 
