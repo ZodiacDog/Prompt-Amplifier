@@ -1,5 +1,7 @@
 # Prompt Amplifier
 
+Website: [ML Innovations Research Lab](https://mlinnovationsllc.com) | [This project on the lab website](https://mlinnovationsllc.com/tools/prompt-amplifier/)
+
 **Say exactly what you mean, to any AI.**
 
 [![CI](https://github.com/ZodiacDog/Prompt-Amplifier/actions/workflows/ci.yml/badge.svg)](https://github.com/ZodiacDog/Prompt-Amplifier/actions/workflows/ci.yml)
